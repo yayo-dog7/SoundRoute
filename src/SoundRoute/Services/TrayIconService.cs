@@ -35,14 +35,19 @@ public sealed class TrayIconService : IDisposable
             ContextMenuStrip = BuildContextMenu()
         };
 
-        // Phase 5.22: single left-click = quick popup, like
-        // EarTrumpet. (Double-click restore is gone: it would fire
-        // two popup toggles first. The main window opens from the
-        // popup's 開く button or the right-click menu.)
+        // Single left-click = quick popup, like EarTrumpet.
+        // Double-click = restore/open the main window. The first
+        // click may briefly toggle the popup; RestoreFromTray hides
+        // it again, so the final state is just the main window.
         _notifyIcon.MouseClick += (_, e) =>
         {
             if (e.Button == MouseButtons.Left)
                 PopupRequested?.Invoke(this, EventArgs.Empty);
+        };
+        _notifyIcon.MouseDoubleClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+                RestoreRequested?.Invoke(this, EventArgs.Empty);
         };
     }
 

@@ -348,7 +348,7 @@ public partial class MainWindow : Window
         {
             _viewModel.SetPollingPaused(true);
             Hide();
-            _trayIconService.ShowBalloonTip("SoundRoute", "トレイに最小化しました。クリックでクイック音量、右クリックでメニュー。");
+            _trayIconService.ShowBalloonTip("SoundRoute", "トレイに最小化しました。クリックでクイック音量、ダブルクリックで開く、右クリックでメニュー。");
         }
         else if (WindowState != WindowState.Minimized)
         {
@@ -391,9 +391,22 @@ public partial class MainWindow : Window
     {
         Dispatcher.BeginInvoke(() =>
         {
+            // A tray double-click first toggles the quick popup via
+            // the single-click path; close it so only the main
+            // window remains, and debounce any trailing tray click.
+            if (_trayPopup is { IsVisible: true })
+                _trayPopup.Hide();
+            _trayPopupHiddenUtc = DateTime.UtcNow;
+
             Show();
-            WindowState = WindowState.Normal;
+            if (WindowState == WindowState.Minimized)
+                WindowState = WindowState.Normal;
+            // Bring to the foreground even if it was already visible
+            // behind other windows, without staying always-on-top.
+            Topmost = true;
             Activate();
+            Topmost = false;
+            Focus();
             _viewModel.SetPollingPaused(false);
         });
     }
