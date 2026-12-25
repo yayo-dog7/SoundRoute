@@ -89,6 +89,13 @@ public sealed class RoutingConfig
     /// version on launch (notification only, no auto-update).</summary>
     public bool? UpdateCheckEnabled { get; set; } = true;
 
+    /// <summary>v1.0.3: SoundSwitch-style on-screen popup when the
+    /// default output/mic changes (hotkey, click, INZONE auto-switch).
+    /// Position is one of 右上/右下/左上/左下/中央下; opacity 30-100%.</summary>
+    public bool? SwitchPopupEnabled { get; set; } = true;
+    public string SwitchPopupPosition { get; set; } = "右下";
+    public double SwitchPopupOpacityPercent { get; set; } = 92;
+
     /// <summary>Phase 2.6 folded channels. Superseded by HiddenChannels in
     /// Phase 2.15; kept so older config.json files still load.</summary>
     public List<string> CollapsedChannels { get; set; } = new();

@@ -73,6 +73,7 @@ internal sealed class InsertionLineAdorner : Adorner
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
+    private SwitchPopupWindow? _switchPopup;
     private readonly GlobalHotkeyService _hotkeyService;
     private readonly TrayIconService _trayIconService;
     // Phase 2.26: single wiring-window instance (modeless).
@@ -110,6 +111,8 @@ public partial class MainWindow : Window
         Deactivated += (_, _) => _viewModel.CommitRenameEditors();
         PreviewKeyDown += OnRoutingPreviewKeyDown;
         _viewModel.StatusSummaryChanged += (_, tooltip) => _trayIconService.UpdateTooltip(tooltip);
+        _viewModel.SwitchPopupRequested += (name, isMic) =>
+            Dispatcher.BeginInvoke(() => ShowSwitchPopup(name, isMic));
         _hotkeyService.HotkeyPressed += OnHotkeyPressed;
 
         _trayIconService.RestoreRequested += (_, _) => RestoreFromTray();
@@ -153,6 +156,14 @@ public partial class MainWindow : Window
             _viewModel.SetPollingPaused(!IsVisible || WindowState == WindowState.Minimized);
         StateChanged += OnWindowStateChanged;
         Closed += OnWindowClosed;
+    }
+
+    private void ShowSwitchPopup(string deviceName, bool isMic)
+    {
+        _switchPopup ??= new SwitchPopupWindow();
+        _switchPopup.ShowPopup(deviceName, isMic,
+            _viewModel.SwitchPopupPosition,
+            _viewModel.SwitchPopupOpacityPercent / 100.0);
     }
 
     // Phase 5.11: CenterScreen centers on the whole screen, so on a

@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Windows;
+using System.Windows.Data;
 using System.Windows.Input;
 using SoundRoute.ViewModels;
 
@@ -141,4 +143,18 @@ public partial class SettingsWindow : Window
         RootBorder.Margin = new Thickness(maximized ? 8 : 4);
         RootBorder.CornerRadius = new CornerRadius(maximized ? 0 : 16);
     }
+}
+
+/// <summary>v1.0.3: RadioButton group bound to a string setting
+/// (switch-popup position). ConvertBack only fires for the checked
+/// button, so unchecking the previous one never overwrites.</summary>
+public sealed class StringEqualsConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter,
+        CultureInfo culture) =>
+        string.Equals(value as string, parameter as string, StringComparison.Ordinal);
+
+    public object ConvertBack(object value, Type targetType, object parameter,
+        CultureInfo culture) =>
+        value is true ? parameter : Binding.DoNothing;
 }

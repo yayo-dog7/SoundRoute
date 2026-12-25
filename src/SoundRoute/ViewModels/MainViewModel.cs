@@ -1353,16 +1353,90 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => _defaultRenderName;
         set
         {
+            var previous = _defaultRenderName;
             if (SetProperty(ref _defaultRenderName, value))
+            {
                 StatusSummaryChanged?.Invoke(this, $"SoundRoute — 出力: {value}");
+                NotifySwitchPopup(previous, value, isMic: false);
+            }
         }
     }
 
     public string DefaultCaptureName
     {
         get => _defaultCaptureName;
-        set => SetProperty(ref _defaultCaptureName, value);
+        set
+        {
+            var previous = _defaultCaptureName;
+            if (SetProperty(ref _defaultCaptureName, value))
+                NotifySwitchPopup(previous, value, isMic: true);
+        }
     }
+
+    /// <summary>v1.0.3: raised when the default output/mic actually
+    /// changes (hotkey, click, INZONE auto-switch, external change all
+    /// funnel through the name setters). MainWindow shows the
+    /// SoundSwitch-style popup; the in-window toast is untouched.</summary>
+    public event Action<string, bool>? SwitchPopupRequested;
+
+    private void NotifySwitchPopup(string previous, string current, bool isMic)
+    {
+        // Skip the initial fill-in from the placeholder and empty names.
+        if (!SwitchPopupEnabled || previous == "—" ||
+            string.IsNullOrWhiteSpace(current) || current == "—")
+            return;
+        SwitchPopupRequested?.Invoke(current, isMic);
+    }
+
+    public bool SwitchPopupEnabled
+    {
+        get => _config.SwitchPopupEnabled ?? true;
+        set
+        {
+            if ((_config.SwitchPopupEnabled ?? true) == value) return;
+            _config.SwitchPopupEnabled = value;
+            OnPropertyChanged();
+            SaveConfigAsync();
+        }
+    }
+
+    public string[] SwitchPopupPositions { get; } =
+        ["右上", "右下", "左上", "左下", "中央下"];
+
+    public string SwitchPopupPosition
+    {
+        get => SwitchPopupPositions.Contains(_config.SwitchPopupPosition)
+            ? _config.SwitchPopupPosition : "右下";
+        set
+        {
+            if (SwitchPopupPosition == value) return;
+            _config.SwitchPopupPosition = value;
+            OnPropertyChanged();
+            SaveConfigAsync();
+            // Preview so the user sees where it will appear.
+            if (SwitchPopupEnabled)
+                SwitchPopupRequested?.Invoke(
+                    DefaultRenderName == "—" ? "出力デバイス" : DefaultRenderName,
+                    false);
+        }
+    }
+
+    public double SwitchPopupOpacityPercent
+    {
+        get => Math.Clamp(_config.SwitchPopupOpacityPercent, 30, 100);
+        set
+        {
+            var clamped = Math.Clamp(Math.Round(value), 30, 100);
+            if (Math.Abs(SwitchPopupOpacityPercent - clamped) < 0.5) return;
+            _config.SwitchPopupOpacityPercent = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SwitchPopupOpacityText));
+            SaveConfigAsync();
+        }
+    }
+
+    public string SwitchPopupOpacityText =>
+        $"{SwitchPopupOpacityPercent:0}%";
 
     private string _outputNowText = "出力: —";
     public string OutputNowText
