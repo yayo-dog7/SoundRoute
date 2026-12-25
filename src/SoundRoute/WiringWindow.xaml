@@ -1,6 +1,7 @@
 <Window x:Class="SoundRoute.WiringWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="Assets/app.ico"
         Title="SoundRoute — 配線"
         Width="980"
         Height="700"

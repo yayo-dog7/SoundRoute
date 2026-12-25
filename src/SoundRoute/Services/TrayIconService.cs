@@ -109,18 +109,30 @@ public sealed class TrayIconService : IDisposable
 
     private static Icon CreateTrayIcon()
     {
+        try
+        {
+            var uri = new Uri("pack://application:,,,/Assets/app.ico", UriKind.Absolute);
+            var info = System.Windows.Application.GetResourceStream(uri);
+            if (info?.Stream is { } stream)
+            {
+                using (stream)
+                    return new Icon(stream, new Size(32, 32));
+            }
+        }
+        catch
+        {
+            // Fall through to the generated icon.
+        }
+
         using var bmp = new Bitmap(32, 32);
         using (var g = Graphics.FromImage(bmp))
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Color.Transparent);
-
             using var bgBrush = new SolidBrush(Color.FromArgb(255, 16, 16, 18));
             using var borderPen = new Pen(Color.FromArgb(255, 74, 222, 128), 2.5f);
             g.FillEllipse(bgBrush, 2, 2, 28, 28);
             g.DrawEllipse(borderPen, 2, 2, 28, 28);
-
-            // Minimal routing dot motif
             using var dotBrush = new SolidBrush(Color.FromArgb(255, 74, 222, 128));
             using var linePen = new Pen(Color.FromArgb(255, 74, 222, 128), 2f);
             g.DrawLine(linePen, 9, 12, 23, 16);
@@ -129,7 +141,6 @@ public sealed class TrayIconService : IDisposable
             g.FillEllipse(dotBrush, 7, 18, 4, 4);
             g.FillEllipse(dotBrush, 21, 14, 5, 5);
         }
-
         var hIcon = bmp.GetHicon();
         try
         {
