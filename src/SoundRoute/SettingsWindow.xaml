@@ -404,6 +404,12 @@
                                              IsChecked="{Binding SwitchPopupPosition, Mode=TwoWay,
                                                  Converter={StaticResource StringEqualsConverter},
                                                  ConverterParameter=左下}" />
+                                <RadioButton Content="中央上" Margin="0,0,10,0" VerticalAlignment="Center"
+                                             Foreground="{StaticResource BrushTextPrimary}"
+                                             FontFamily="{StaticResource FontUi}" FontSize="11.5"
+                                             IsChecked="{Binding SwitchPopupPosition, Mode=TwoWay,
+                                                 Converter={StaticResource StringEqualsConverter},
+                                                 ConverterParameter=中央上}" />
                                 <RadioButton Content="中央下" Margin="0,0,10,0" VerticalAlignment="Center"
                                              Foreground="{StaticResource BrushTextPrimary}"
                                              FontFamily="{StaticResource FontUi}" FontSize="11.5"

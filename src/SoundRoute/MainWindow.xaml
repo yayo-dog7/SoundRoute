@@ -454,7 +454,7 @@
                         <Border Style="{StaticResource BadgeBorderStyle}"
                                 Background="#2E4ADE80" BorderBrush="#664ADE80"
                                 BorderThickness="1" Margin="8,0,0,0">
-                            <TextBlock Text="v1.0.3" FontSize="{StaticResource FontSizeBadge}"
+                            <TextBlock Text="v1.0.4" FontSize="{StaticResource FontSizeBadge}"
                                        FontWeight="Bold" Foreground="{StaticResource BrushAccent}" />
                         </Border>
                     </StackPanel>

@@ -91,7 +91,7 @@ public sealed class RoutingConfig
 
     /// <summary>v1.0.3: SoundSwitch-style on-screen popup when the
     /// default output/mic changes (hotkey, click, INZONE auto-switch).
-    /// Position is one of 右上/右下/左上/左下/中央下; opacity 30-100%.</summary>
+    /// Position is one of 右上/右下/左上/左下/中央上/中央下; opacity 30-100%.</summary>
     public bool? SwitchPopupEnabled { get; set; } = true;
     public string SwitchPopupPosition { get; set; } = "右下";
     public double SwitchPopupOpacityPercent { get; set; } = 92;

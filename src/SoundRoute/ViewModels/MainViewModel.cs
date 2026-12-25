@@ -1401,7 +1401,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
     public string[] SwitchPopupPositions { get; } =
-        ["右上", "右下", "左上", "左下", "中央下"];
+        ["右上", "右下", "左上", "左下", "中央上", "中央下"];
 
     public string SwitchPopupPosition
     {

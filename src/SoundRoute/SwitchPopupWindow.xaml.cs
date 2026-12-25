@@ -85,12 +85,12 @@ public partial class SwitchPopupWindow : Window
         Left = position switch
         {
             "右上" or "右下" => area.Right - ActualWidth - margin,
-            "中央下" => area.Left + (area.Width - ActualWidth) / 2,
+            "中央上" or "中央下" => area.Left + (area.Width - ActualWidth) / 2,
             _ => area.Left + margin
         };
         Top = position switch
         {
-            "右上" or "左上" => area.Top + margin,
+            "右上" or "左上" or "中央上" => area.Top + margin,
             _ => area.Bottom - ActualHeight - margin
         };
     }
