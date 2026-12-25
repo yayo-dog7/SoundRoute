@@ -106,4 +106,4 @@ dotnet publish src/SoundRoute/SoundRoute.csproj -c Release -r win-x64 --self-con
 
 気に入っていただけたら、コーヒー代の応援をいただけると励みになります。
 
-<!-- TODO(公開時): Buy Me a Coffee等のリンクに差し替え -->
+[![Buy Me A Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/yayodog7)
