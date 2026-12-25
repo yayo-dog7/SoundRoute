@@ -1,0 +1,442 @@
+<Window x:Class="SoundRoute.WiringWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SoundRoute — 配線"
+        Width="980"
+        Height="700"
+        MinWidth="780"
+        MinHeight="540"
+        Background="{StaticResource BrushBg}"
+        Foreground="{StaticResource BrushTextPrimary}"
+        FontFamily="{StaticResource FontUi}"
+        WindowStartupLocation="CenterOwner">
+
+    <!-- Phase 2.26: custom dark title bar, same as the main window. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="16"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+        <!-- Phase 5.15: source-list scrollbar, wider/brighter so it
+             reads at a glance on the left edge. -->
+        <Style x:Key="SourceScrollBarStyle" TargetType="ScrollBar">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Background" Value="#141A21" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Border Background="{TemplateBinding Background}"
+                                CornerRadius="5">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="#6B7A8C"
+                                                        CornerRadius="4" Margin="1" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="RootBorder" Background="{StaticResource BrushWindowGrad}"
+            BorderBrush="{StaticResource BrushBorderOuter}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusApp}"
+            Margin="{StaticResource MarginAppOuter}"
+            Padding="{StaticResource PadAppFrame}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- ==================== TITLE BAR ==================== -->
+            <Grid Grid.Row="0" Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Border Width="30" Height="30" CornerRadius="8" Margin="0,0,10,0"
+                            Background="{StaticResource BrushPanelSendGrad}"
+                            BorderBrush="#5B4FB0" BorderThickness="1"
+                            VerticalAlignment="Center">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="10" ShadowDepth="0" Opacity="0.5" Color="#818CF8" />
+                        </Border.Effect>
+                        <TextBlock Text="&#xE71B;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                                   Foreground="{StaticResource BrushSectionSend}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="配線" FontFamily="{StaticResource FontDisplay}"
+                               FontSize="17" FontWeight="ExtraBold"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="ドラッグで結ぶ"
+                               FontSize="11" Foreground="{StaticResource BrushTextSecondary}"
+                               VerticalAlignment="Center" Margin="12,0,0,0"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button Style="{StaticResource CaptionButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="最小化" Click="OnMinimizeClick">
+                        <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                    <Button Style="{StaticResource CaptionButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="最大化／元に戻す" Click="OnMaximizeRestoreClick">
+                        <TextBlock x:Name="MaximizeGlyph" Text="&#xE922;"
+                                   FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                    <Button Style="{StaticResource CaptionCloseButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="閉じる" Click="OnCloseClick">
+                        <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Voicemeeter not running = nothing reaches Discord / OBS. -->
+            <Border Grid.Row="1" Background="{StaticResource BrushDangerBg}"
+                    BorderBrush="{StaticResource BrushDangerBorder}" BorderThickness="1"
+                    CornerRadius="12" Padding="12,8" Margin="0,0,0,8"
+                    Visibility="{Binding HasVoicemeeterWarning, Converter={StaticResource BoolToVis}}">
+                <TextBlock Text="{Binding VoicemeeterWarningText}" FontSize="11"
+                           FontWeight="SemiBold" Foreground="{StaticResource BrushDanger}"
+                           TextWrapping="Wrap" />
+            </Border>
+
+            <!-- ==================== WIRING DIAGRAM ====================
+                 Sources (mics / capture / each app) on the left,
+                 Discord / OBS on the right. Source nodes are built in
+                 code-behind from the view model; only connected routes
+                 are drawn, as solid wires in source colours. -->
+            <Border Grid.Row="2" Style="{StaticResource SendCardStyle}">
+                <Grid x:Name="WiringGrid" Background="Transparent"
+                      SizeChanged="OnWiringGridSizeChanged"
+                      PreviewMouseLeftButtonDown="OnWiringPreviewMouseDown"
+                      PreviewMouseMove="OnWiringPreviewMouseMove"
+                      PreviewMouseLeftButtonUp="OnWiringPreviewMouseUp">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="252" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="184" />
+                    </Grid.ColumnDefinitions>
+                    <Canvas x:Name="WiringCanvas" Grid.ColumnSpan="3" />
+
+                    <!-- Phase 5.15: scrollbar on the LEFT (FlowDirection
+                         flip; content flipped back). It used to sit
+                         between the nodes and the wires, hard to see
+                         and easy to grab by mistake while wiring. -->
+                    <ScrollViewer x:Name="SourceScroll" Grid.Column="0"
+                                  FlowDirection="RightToLeft"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  ScrollChanged="OnSourceScrollChanged">
+                        <ScrollViewer.Resources>
+                            <Style TargetType="ScrollBar"
+                                   BasedOn="{StaticResource SourceScrollBarStyle}" />
+                        </ScrollViewer.Resources>
+                        <StackPanel x:Name="SourceStack" FlowDirection="LeftToRight"
+                                    Margin="8,0,6,0" />
+                    </ScrollViewer>
+
+                    <Grid Grid.Column="2">
+                        <Button x:Name="DestNodeDiscord" Tag="discord" Height="68"
+                                VerticalAlignment="Top" Margin="0,24,0,0"
+                                Style="{StaticResource RoutingNodeButtonStyle}"
+                                Click="OnDestinationClick">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Data="M7,6 C9,5 15,5 17,6 C18.5,9 19,13 18.5,16.5 C17,17.7 15.4,18.4 13.8,18.7 L13.2,17.2 C14,16.9 14.7,16.4 15.3,15.8 C13.2,16.7 10.8,16.7 8.7,15.8 C9.3,16.4 10,16.9 10.8,17.2 L10.2,18.7 C8.6,18.4 7,17.7 5.5,16.5 C5,13 5.5,9 7,6 Z M9.5,13.5 A1,1 0 1,0 9.5,11.5 A1,1 0 1,0 9.5,13.5 Z M14.5,13.5 A1,1 0 1,0 14.5,11.5 A1,1 0 1,0 14.5,13.5 Z"
+                                          Fill="{StaticResource BrushDiscordBrand}"
+                                          Visibility="{Binding MixDestinations[0].ShowBrandIcon, Converter={StaticResource BoolToVis}}"
+                                          Stretch="Uniform" Width="22" Height="22" Margin="0,0,7,0" />
+                                    <Image Source="{Binding MixDestinations[0].IconImage}"
+                                           Visibility="{Binding MixDestinations[0].HasIconImage, Converter={StaticResource BoolToVis}}"
+                                           Stretch="Uniform" Width="22" Height="22" Margin="0,0,7,0"
+                                           VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MixDestinations[0].IconGlyph}"
+                                               Visibility="{Binding MixDestinations[0].HasIconGlyph, Converter={StaticResource BoolToVis}}"
+                                               FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                               Foreground="{StaticResource BrushSectionSend}"
+                                               Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MixDestinations[0].DisplayName}" FontSize="15" FontWeight="Bold" Width="118"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Ellipse Width="8" Height="8" Margin="7,0,0,0"
+                                             VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource BrushDanger}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MixDestinations[0].IsReady}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource BrushAccent}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </StackPanel>
+                                <TextBlock Text="{Binding MixDestinations[0].ReceiverDisplay}" FontSize="9.5"
+                                           Foreground="{StaticResource BrushTextSecondary}"
+                                           Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <ProgressBar Style="{StaticResource LevelMeterStyle}"
+                                             Value="{Binding Discord.MeterLevel}" Margin="0,4,0,0"
+                                             Foreground="{StaticResource BrushDiscordBrand}" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="DestNodeStreamMix" Tag="streammix" Height="68"
+                                VerticalAlignment="Bottom" Margin="0,0,0,24"
+                                Style="{StaticResource RoutingNodeButtonStyle}"
+                                Click="OnDestinationClick">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Source="{Binding MixDestinations[1].IconImage}"
+                                           Visibility="{Binding MixDestinations[1].HasIconImage, Converter={StaticResource BoolToVis}}"
+                                           Stretch="Uniform" Width="22" Height="22" Margin="0,0,7,0"
+                                           VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MixDestinations[1].IconGlyph}"
+                                               Visibility="{Binding MixDestinations[1].HasIconGlyph, Converter={StaticResource BoolToVis}}"
+                                               FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                               Foreground="{StaticResource BrushSectionSend}"
+                                               Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MixDestinations[1].DisplayName}" FontSize="15" FontWeight="Bold" Width="118"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Ellipse Width="8" Height="8" Margin="7,0,0,0"
+                                             VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource BrushDanger}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MixDestinations[1].IsReady}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource BrushAccent}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </StackPanel>
+                                <TextBlock Text="{Binding MixDestinations[1].ReceiverDisplay}" FontSize="9.5"
+                                           Foreground="{StaticResource BrushTextSecondary}"
+                                           Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock Text="送り先" FontSize="9.5"
+                                           Foreground="{StaticResource BrushTextSecondary}"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <!-- Phase 5.14: B3 destination (Potato only) -->
+                        <Button x:Name="DestNodeBus3" Tag="bus3" Height="68"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding IsBus3Available, Converter={StaticResource BoolToVis}}"
+                                Style="{StaticResource RoutingNodeButtonStyle}"
+                                Click="OnDestinationClick">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <Image Source="{Binding MixDestinations[2].IconImage}"
+                                           Visibility="{Binding MixDestinations[2].HasIconImage, Converter={StaticResource BoolToVis}}"
+                                           Stretch="Uniform" Width="22" Height="22" Margin="0,0,7,0"
+                                           VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MixDestinations[2].IconGlyph}"
+                                               Visibility="{Binding MixDestinations[2].HasIconGlyph, Converter={StaticResource BoolToVis}}"
+                                               FontFamily="Segoe MDL2 Assets" FontSize="18"
+                                               Foreground="{StaticResource BrushSectionSend}"
+                                               Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding MixDestinations[2].DisplayName}" FontSize="15" FontWeight="Bold" Width="118"
+                                               VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <Ellipse Width="8" Height="8" Margin="7,0,0,0" VerticalAlignment="Center">
+                                        <Ellipse.Style>
+                                            <Style TargetType="Ellipse">
+                                                <Setter Property="Fill" Value="{StaticResource BrushDanger}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MixDestinations[2].IsReady}" Value="True">
+                                                        <Setter Property="Fill" Value="{StaticResource BrushAccent}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Ellipse.Style>
+                                    </Ellipse>
+                                </StackPanel>
+                                <TextBlock Text="{Binding MixDestinations[2].ReceiverDisplay}" FontSize="9.5"
+                                           Foreground="{StaticResource BrushTextSecondary}"
+                                           Margin="0,3,0,0" TextWrapping="Wrap" />
+                                <TextBlock Text="送り先" FontSize="9.5"
+                                           Foreground="{StaticResource BrushTextSecondary}"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- ==================== MIC GAIN / COMP ====================
+                 Phase 2.26: moved here from the main window. -->
+            <Border Grid.Row="3" Margin="0,8,0,0" CornerRadius="16" Padding="12,10"
+                    Background="{StaticResource BrushPanelMicGrad}"
+                    BorderBrush="#9A741F" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="マイク調整" FontSize="12" FontWeight="Bold"
+                               Foreground="{StaticResource BrushSectionMic}" Margin="0,0,0,8" />
+                    <Grid Margin="0,0,0,6" IsEnabled="{Binding CanAdjustSoloCast}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="36" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="56" />
+                            <ColumnDefinition Width="42" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="34" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource BrushSrcSoloCast}"
+                                     VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="SoloCast" FontSize="11.5" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="Gain" FontSize="10.5"
+                                   Foreground="{StaticResource BrushTextSecondary}"
+                                   VerticalAlignment="Center" />
+                        <Slider Grid.Column="2" Style="{StaticResource VolumeSliderStyle}"
+                                Minimum="-24" Maximum="12" SmallChange="0.5" LargeChange="3"
+                                Tag="{StaticResource BrushSrcSoloCast}"
+                                Value="{Binding SoloCastGainDb, Mode=TwoWay}"
+                                VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding SoloCastGainText}" FontSize="10.5"
+                                   FontFamily="{StaticResource FontMono}"
+                                   VerticalAlignment="Center" Margin="6,0,0,0" />
+                        <TextBlock Grid.Column="4" Text="Comp" FontSize="10.5"
+                                   Foreground="{StaticResource BrushTextSecondary}"
+                                   VerticalAlignment="Center" />
+                        <Slider Grid.Column="5" Style="{StaticResource VolumeSliderStyle}"
+                                Minimum="0" Maximum="10" SmallChange="0.1" LargeChange="1"
+                                Tag="{StaticResource BrushSrcSoloCast}"
+                                Value="{Binding SoloCastComp, Mode=TwoWay}"
+                                VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="6" Text="{Binding SoloCastCompText}" FontSize="10.5"
+                                   FontFamily="{StaticResource FontMono}"
+                                   VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </Grid>
+                    <Grid IsEnabled="{Binding CanAdjustWireless}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="36" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="56" />
+                            <ColumnDefinition Width="42" />
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="34" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource BrushSrcWireless}"
+                                     VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="Wireless" FontSize="11.5" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="Gain" FontSize="10.5"
+                                   Foreground="{StaticResource BrushTextSecondary}"
+                                   VerticalAlignment="Center" />
+                        <Slider Grid.Column="2" Style="{StaticResource VolumeSliderStyle}"
+                                Minimum="-24" Maximum="12" SmallChange="0.5" LargeChange="3"
+                                Tag="{StaticResource BrushSrcWireless}"
+                                Value="{Binding WirelessGainDb, Mode=TwoWay}"
+                                VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="3" Text="{Binding WirelessGainText}" FontSize="10.5"
+                                   FontFamily="{StaticResource FontMono}"
+                                   VerticalAlignment="Center" Margin="6,0,0,0" />
+                        <TextBlock Grid.Column="4" Text="Comp" FontSize="10.5"
+                                   Foreground="{StaticResource BrushTextSecondary}"
+                                   VerticalAlignment="Center" />
+                        <Slider Grid.Column="5" Style="{StaticResource VolumeSliderStyle}"
+                                Minimum="0" Maximum="10" SmallChange="0.1" LargeChange="1"
+                                Tag="{StaticResource BrushSrcWireless}"
+                                Value="{Binding WirelessComp, Mode=TwoWay}"
+                                VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="6" Text="{Binding WirelessCompText}" FontSize="10.5"
+                                   FontFamily="{StaticResource FontMono}"
+                                   VerticalAlignment="Center" Margin="6,0,0,0" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ==================== FOOTER ==================== -->
+            <Border Grid.Row="4" Margin="0,8,0,0" CornerRadius="12" Padding="12,6"
+                    Background="{StaticResource BrushFooterGrad}"
+                    BorderBrush="#2C343D" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding VoicemeeterStatusText}"
+                           FontSize="10.5" FontWeight="SemiBold"
+                           Foreground="{StaticResource BrushTextSecondary}"
+                           VerticalAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="1"
+                           Text="線を引っ張ると繋ぎ替え／外せる"
+                           FontSize="10" Foreground="{StaticResource BrushTextSecondary}"
+                           VerticalAlignment="Center" Margin="0,0,12,0"
+                           TextWrapping="Wrap" />
+                <Button Grid.Column="2" Content="Voicemeeterを起動"
+                        Style="{StaticResource GhostButtonStyle}" Padding="8,2"
+                        Visibility="{Binding ShowVoicemeeterLaunchButton, Converter={StaticResource BoolToVis}}"
+                        Command="{Binding LaunchVoicemeeterCommand}" />
+            </Grid>
+            </Border>
+
+            <!-- Phase 5.15: destination name / icon editor, opened from
+                 the node right-click menu (or double-click). Overlay,
+                 so the diagram never shifts. -->
+            <Grid x:Name="DestEditOverlay" Grid.RowSpan="5" Panel.ZIndex="50"
+                  Visibility="Collapsed">
+                <Border Background="#B0000000" MouseLeftButtonDown="OnDestEditBackdropClick" />
+                <Border Width="380" VerticalAlignment="Center" HorizontalAlignment="Center"
+                        Background="{StaticResource BrushPanelSendGrad}"
+                        BorderBrush="#5B4FB0" BorderThickness="1"
+                        CornerRadius="12" Padding="16,14">
+                    <StackPanel>
+                        <TextBlock Text="送信先の名前・アイコン" FontSize="14" FontWeight="Bold"
+                                   Margin="0,0,0,10" />
+                        <TextBlock Text="名前" FontSize="10.5"
+                                   Foreground="{StaticResource BrushTextSecondary}" />
+                        <TextBox x:Name="DestEditName" Style="{StaticResource RenameTextBoxStyle}" FontSize="12" Margin="0,2,0,8" Padding="6,4"
+                                 Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="受け取りデバイス表示（空欄 = Voicemeeter Out の実名）"
+                                   FontSize="10.5" TextWrapping="Wrap"
+                                   Foreground="{StaticResource BrushTextSecondary}" />
+                        <TextBox Style="{StaticResource RenameTextBoxStyle}" FontSize="12" Margin="0,2,0,10" Padding="6,4"
+                                 Text="{Binding ReceiverLabel, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="アイコン" FontSize="10.5"
+                                   Foreground="{StaticResource BrushTextSecondary}" Margin="0,0,0,4" />
+                        <WrapPanel x:Name="DestIconPresets" Margin="0,0,0,10" />
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button Content="画像を選ぶ…" Style="{StaticResource GhostButtonStyle}"
+                                    Padding="10,4" Margin="0,0,8,0"
+                                    Click="OnDestIconPickImageClick" />
+                            <Button Content="閉じる" Style="{StaticResource GhostButtonStyle}"
+                                    Padding="10,4" Click="OnDestEditCloseClick" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Border>
+
+</Window>

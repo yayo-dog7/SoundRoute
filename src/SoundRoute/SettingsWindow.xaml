@@ -1,0 +1,475 @@
+<Window x:Class="SoundRoute.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:SoundRoute.ViewModels"
+        Title="SoundRoute — 設定"
+        Width="860"
+        Height="600"
+        MinWidth="680"
+        MinHeight="460"
+        Background="{StaticResource BrushBg}"
+        Foreground="{StaticResource BrushTextPrimary}"
+        FontFamily="{StaticResource FontUi}"
+        WindowStartupLocation="CenterOwner">
+
+    <!-- Phase 5.24: tabbed settings window. The four settings drawers
+         that used to unfold inside the main window (表示項目 /
+         ショートカットキー / デバイス一覧 / 送信先) plus the ⚙ menu
+         toggles are consolidated here, sharing the main view model so
+         every edit applies and saves immediately as before. -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="16"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- One checkbox row of the 表示項目 tab (moved from MainWindow). -->
+        <DataTemplate x:Key="VisibilityItemTemplate"
+                      DataType="{x:Type vm:VisibilitySettingItemViewModel}">
+            <Grid Margin="0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox Grid.Column="0"
+                          Style="{StaticResource StreamCheckBoxStyle}" Margin="0,2"
+                          ToolTip="{Binding Detail}"
+                          IsEnabled="{Binding CanToggle}"
+                          IsChecked="{Binding IsVisible, Mode=TwoWay}">
+                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                </CheckBox>
+                <TextBlock Grid.Column="1" Text="{Binding Note}" FontSize="10"
+                           FontWeight="SemiBold" Foreground="{StaticResource BrushAccent}"
+                           VerticalAlignment="Center" Margin="6,0,0,0" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- Dark tab strip: selected tab gets the accent underline. -->
+        <Style x:Key="SettingsTabItemStyle" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{StaticResource BrushTextSecondary}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="16,8" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Bd" Background="Transparent"
+                                BorderBrush="Transparent" BorderThickness="0,0,0,3"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground"
+                                        Value="{StaticResource BrushTextPrimary}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Foreground"
+                                        Value="{StaticResource BrushTextPrimary}" />
+                                <Setter TargetName="Bd" Property="BorderBrush"
+                                        Value="{StaticResource BrushAccent}" />
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="#1A4ADE80" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SettingsTabControlStyle" TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" BorderBrush="{StaticResource BrushBorder}"
+                                    BorderThickness="0,0,0,1">
+                                <TabPanel IsItemsHost="True" />
+                            </Border>
+                            <ContentPresenter Grid.Row="1" ContentSource="SelectedContent"
+                                              Margin="0,12,0,0" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="RootBorder" Background="{StaticResource BrushWindowGrad}"
+            BorderBrush="{StaticResource BrushBorderOuter}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusApp}"
+            Margin="{StaticResource MarginAppOuter}"
+            Padding="{StaticResource PadAppFrame}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- ==================== TITLE BAR ==================== -->
+            <Grid Grid.Row="0" Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Border Width="30" Height="30" CornerRadius="8" Margin="0,0,10,0"
+                            Background="#1A4ADE80"
+                            BorderBrush="#664ADE80" BorderThickness="1"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="⚙" FontSize="15"
+                                   Foreground="{StaticResource BrushAccent}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="設定" FontFamily="{StaticResource FontDisplay}"
+                               FontSize="17" FontWeight="ExtraBold"
+                               VerticalAlignment="Center" />
+                    <TextBlock Text="変更はその場で反映・保存されます"
+                               FontSize="11" Foreground="{StaticResource BrushTextSecondary}"
+                               VerticalAlignment="Center" Margin="12,0,0,0"
+                               TextWrapping="Wrap" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button Style="{StaticResource CaptionButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="最小化" Click="OnMinimizeClick">
+                        <TextBlock Text="&#xE921;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                    <Button Style="{StaticResource CaptionButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="最大化／元に戻す" Click="OnMaximizeRestoreClick">
+                        <TextBlock x:Name="MaximizeGlyph" Text="&#xE922;"
+                                   FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                    <Button Style="{StaticResource CaptionCloseButtonStyle}"
+                            WindowChrome.IsHitTestVisibleInChrome="True"
+                            ToolTip="閉じる" Click="OnCloseClick">
+                        <TextBlock Text="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <TabControl x:Name="SettingsTabs" Grid.Row="1"
+                        Style="{StaticResource SettingsTabControlStyle}"
+                        ItemContainerStyle="{StaticResource SettingsTabItemStyle}">
+
+                <!-- ==================== 表示項目 ==================== -->
+                <TabItem Header="表示項目">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <WrapPanel Orientation="Horizontal" Margin="0,0,0,10">
+                                <CheckBox Content="録音・送信を表示"
+                                          Style="{StaticResource StreamCheckBoxStyle}"
+                                          Margin="0,2,20,2" VerticalAlignment="Center"
+                                          IsChecked="{Binding IsRecordPaneVisible, Mode=TwoWay}" />
+                                <CheckBox Content="アプリ音量を表示"
+                                          Style="{StaticResource StreamCheckBoxStyle}"
+                                          Margin="0,2,20,2" VerticalAlignment="Center"
+                                          IsChecked="{Binding IsAppVolumeVisible, Mode=TwoWay}" />
+                                <CheckBox Content="アプリごとにまとめる"
+                                          Style="{StaticResource StreamCheckBoxStyle}"
+                                          Margin="0,2,20,2" VerticalAlignment="Center"
+                                          IsChecked="{Binding AggregateAppSessions, Mode=TwoWay}" />
+                                <Button Content="すべて表示"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Command="{Binding RequestShowAllChannelsCommand}" />
+                            </WrapPanel>
+                            <TextBlock Text="外すと非表示（選択中は不可）"
+                                       FontSize="10" Foreground="{StaticResource BrushTextSecondary}"
+                                       TextWrapping="Wrap" Margin="0,0,0,6" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Style="{StaticResource DrawerInsetStyle}"><StackPanel>
+                                    <Border Style="{StaticResource SectionBarOutputStyle}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,4">
+                                        <TextBlock Text="出力デバイス" Style="{StaticResource SectionBarTextOutputStyle}" />
+                                    </Border>
+                                    <ItemsControl ItemsSource="{Binding OutputVisibilityItems}"
+                                                  ItemTemplate="{StaticResource VisibilityItemTemplate}" />
+                                </StackPanel></Border>
+                                <Border Grid.Column="2" Style="{StaticResource DrawerInsetStyle}"><StackPanel>
+                                    <Border Style="{StaticResource SectionBarAppStyle}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,4">
+                                        <TextBlock Text="アプリ音量" Style="{StaticResource SectionBarTextAppStyle}" />
+                                    </Border>
+                                    <ItemsControl ItemsSource="{Binding AppVisibilityItems}"
+                                                  ItemTemplate="{StaticResource VisibilityItemTemplate}" />
+                                </StackPanel></Border>
+                                <Border Grid.Column="4" Style="{StaticResource DrawerInsetStyle}"><StackPanel>
+                                    <Border Style="{StaticResource SectionBarMicStyle}"
+                                            HorizontalAlignment="Left" Margin="0,0,0,4">
+                                        <TextBlock Text="マイク" Style="{StaticResource SectionBarTextMicStyle}" />
+                                    </Border>
+                                    <ItemsControl ItemsSource="{Binding MicVisibilityItems}"
+                                                  ItemTemplate="{StaticResource VisibilityItemTemplate}" />
+                                </StackPanel></Border>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- ==================== ショートカットキー ==================== -->
+                <TabItem Header="ショートカットキー">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox Grid.Column="0" Content="有効"
+                                      Style="{StaticResource StreamCheckBoxStyle}"
+                                      VerticalAlignment="Center"
+                                      IsChecked="{Binding HotkeysEnabled, Mode=TwoWay}" />
+                            <Button Grid.Column="2" Content="既定に戻す"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Command="{Binding ResetHotkeysCommand}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding HotkeyBindings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="140" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="12.5"
+                                                   FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Grid.Column="1" CornerRadius="8" BorderThickness="1"
+                                                Padding="10,5" Margin="0,0,8,0">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="{StaticResource BrushKeycapGrad}" />
+                                                    <Setter Property="BorderBrush" Value="{StaticResource BrushBorder}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCapturing}" Value="True">
+                                                            <Setter Property="BorderBrush" Value="{StaticResource BrushAccent}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
+                                            <TextBlock Text="{Binding DisplayText}"
+                                                       FontFamily="{StaticResource FontMono}" FontSize="12.5">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource BrushTextPrimary}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCapturing}" Value="True">
+                                                                <Setter Property="Foreground" Value="{StaticResource BrushAccent}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Border>
+                                        <Button Grid.Column="2" Content="{Binding CaptureButtonText}"
+                                                Style="{StaticResource GhostButtonStyle}" MinWidth="64"
+                                                ToolTip="押してからキーを押すと割り当てられます"
+                                                Command="{Binding CaptureCommand}" />
+                                        <Button Grid.Column="3" Content="解除" Margin="8,0,0,0"
+                                                Style="{StaticResource GhostButtonStyle}" MinWidth="64"
+                                                ToolTip="割り当てを解除します"
+                                                Command="{Binding ClearCommand}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding HotkeySettingsError}" FontSize="11.5"
+                                   Foreground="{StaticResource BrushDanger}" TextWrapping="Wrap"
+                                   Margin="0,8,0,0"
+                                   Visibility="{Binding HasHotkeySettingsError, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="「変更」→割り当てたいキーを押す。任意の組み合わせ可（Ctrl / Alt / Win のいずれか必須、Fキーとメディアキーは単独でも可）。Escで取消。"
+                                   FontSize="10.5" Foreground="{StaticResource BrushTextSecondary}"
+                                   TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </TabItem>
+
+                <!-- ==================== 送信先 ==================== -->
+                <TabItem Header="送信先">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="バスごとに名前と受け取り表示を変更（空欄は既定）"
+                                       FontSize="11" Foreground="{StaticResource BrushTextSecondary}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button Grid.Column="1" Content="既定に戻す"
+                                    Style="{StaticResource GhostButtonStyle}"
+                                    Command="{Binding ResetMixDestinationsCommand}" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding MixDestinations}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,3"
+                                          Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVis}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="48" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding BusLabel}" FontSize="12.5"
+                                                   FontWeight="Bold" VerticalAlignment="Center" />
+                                        <TextBox Grid.Column="1" Margin="0,0,8,0" FontSize="12.5"
+                                                 Style="{StaticResource RenameTextBoxStyle}"
+                                                 ToolTip="送信先の名前（例: Zoom）"
+                                                 Text="{Binding Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Grid.Column="2" FontSize="12.5"
+                                                 Style="{StaticResource RenameTextBoxStyle}"
+                                                 ToolTip="受け取りデバイス表示（空欄でVoicemeeter Outの実名）"
+                                                 Text="{Binding ReceiverLabel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="受け取り側のアプリでは、名前の下に出るデバイスを選んでください。アイコンは配線ウィンドウで変更できます。"
+                                   FontSize="10.5" Foreground="{StaticResource BrushTextSecondary}"
+                                   TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </TabItem>
+
+                <!-- ==================== その他 ==================== -->
+                <TabItem Header="その他">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <CheckBox Content="INZONE自動切替（ケースから出すとINZONEへ、戻すと元の出力へ）"
+                                      Style="{StaticResource StreamCheckBoxStyle}"
+                                      Margin="0,3" VerticalAlignment="Center"
+                                      IsChecked="{Binding DongleAutoSwitchEnabled, Mode=TwoWay}" />
+                            <CheckBox Content="更新チェック（起動時に新しいバージョンを確認）"
+                                      Style="{StaticResource StreamCheckBoxStyle}"
+                                      Margin="0,3" VerticalAlignment="Center"
+                                      IsChecked="{Binding UpdateCheckEnabled, Mode=TwoWay}" />
+                            <CheckBox Content="キャプチャ音を自動開始"
+                                      Style="{StaticResource StreamCheckBoxStyle}"
+                                      Margin="0,3" VerticalAlignment="Center"
+                                      IsChecked="{Binding CaptureMonitorAutoStart, Mode=TwoWay}" />
+                            <WrapPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <Button Content="再読込" Margin="0,0,8,8"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Command="{Binding RefreshCommand}" />
+                                <Button Content="Voicemeeterの案内を表示" Margin="0,0,8,8"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Command="{Binding OpenVoicemeeterGuideCommand}" />
+                                <Button Content="設定フォルダを開く" Margin="0,0,8,8"
+                                        Style="{StaticResource GhostButtonStyle}"
+                                        Command="{Binding OpenConfigFolderCommand}" />
+                            </WrapPanel>
+
+                            <TextBlock Text="デバイス一覧" Style="{StaticResource DrawerTitleStyle}"
+                                       Margin="0,14,0,2" />
+                            <TextBlock Text="{Binding ConfigPath}" FontSize="10"
+                                       Foreground="{StaticResource BrushTextSecondary}"
+                                       TextWrapping="Wrap" Margin="0,0,0,6" />
+                            <ItemsControl ItemsSource="{Binding AllDevices}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="52" />
+                                                <ColumnDefinition Width="58" />
+                                                <ColumnDefinition Width="2*" MinWidth="80" />
+                                                <ColumnDefinition Width="110" />
+                                                <ColumnDefinition Width="3*" MinWidth="80" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Direction}" FontSize="10"
+                                                       Foreground="{StaticResource BrushTextSecondary}"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Status}" FontSize="10"
+                                                       Foreground="{StaticResource BrushTextSecondary}"
+                                                       TextWrapping="Wrap" />
+                                            <TextBlock Grid.Column="2" Text="{Binding FriendlyName}" FontSize="10.5"
+                                                       TextWrapping="Wrap" Margin="0,0,8,0" />
+                                            <TextBlock Grid.Column="3" Text="{Binding FormatDescription}" FontSize="10"
+                                                       Foreground="{StaticResource BrushTextSecondary}"
+                                                       TextWrapping="Wrap" />
+                                            <TextBox Grid.Column="4" Text="{Binding EndpointId, Mode=OneWay}"
+                                                     IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                                     Foreground="{StaticResource BrushTextSecondary}"
+                                                     FontFamily="{StaticResource FontMono}" FontSize="9.5" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+
+            <!-- ==================== SHOW-ALL CONFIRM (Phase 5.25) ====================
+                 「すべて表示」used to fire in one click and undo every
+                 hide; now a dark confirmation modal (same overlay
+                 pattern as the Voicemeeter guide). Cancel / Esc /
+                 backdrop click does nothing. -->
+            <Border x:Name="ShowAllConfirmBackdrop"
+                    Grid.Row="0" Grid.RowSpan="2" Panel.ZIndex="110"
+                    Background="#B3000000"
+                    Visibility="{Binding IsShowAllConfirmOpen, Converter={StaticResource BoolToVis}}"
+                    MouseLeftButtonDown="OnShowAllConfirmBackdropClick">
+                <Border HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Width="380" MaxWidth="460" Margin="24"
+                        Background="{StaticResource BrushCardGrad}"
+                        BorderBrush="{StaticResource BrushBorder}"
+                        BorderThickness="1" CornerRadius="14" Padding="22,18">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.7" Color="Black" />
+                    </Border.Effect>
+                    <StackPanel>
+                        <TextBlock Text="すべて表示しますか？"
+                                   FontSize="16" FontWeight="Bold"
+                                   Foreground="{StaticResource BrushTextPrimary}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ShowAllConfirmText}"
+                                   FontSize="12" Margin="0,8,0,0" LineHeight="19"
+                                   Foreground="{StaticResource BrushTextSecondary}"
+                                   TextWrapping="Wrap" />
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="ShowAllCancelButton" Grid.Column="1"
+                                    Content="キャンセル"
+                                    Style="{StaticResource GhostButtonStyle}" Padding="16,6"
+                                    Command="{Binding CancelShowAllChannelsCommand}" />
+                            <Button Grid.Column="2" Content="すべて表示"
+                                    Style="{StaticResource ConfirmPrimaryButtonStyle}" Padding="16,6"
+                                    Margin="8,0,0,0"
+                                    Command="{Binding ConfirmShowAllChannelsCommand}" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

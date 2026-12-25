@@ -1,0 +1,368 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Base surfaces & text (mock_v15.html compliant) -->
+    <Color x:Key="ColorBg">#070809</Color>
+    <Color x:Key="ColorCard">#14171B</Color>
+    <Color x:Key="ColorCardHover">#1E232A</Color>
+    <Color x:Key="ColorBorder">#2E343C</Color>
+    <Color x:Key="ColorBorderOuter">#23282F</Color>
+    <Color x:Key="ColorMeterTrack">#242A31</Color>
+    <Color x:Key="ColorTextPrimary">#F2F2F4</Color>
+    <Color x:Key="ColorTextTab">#D8D8E0</Color>
+    <Color x:Key="ColorTextSecondary">#A9B3BD</Color>
+
+    <!-- Accent & semantic colors -->
+    <Color x:Key="ColorAccent">#4ADE80</Color>
+    <Color x:Key="ColorDanger">#FF5C5C</Color>
+    <Color x:Key="ColorDangerBorder">#8CFF5C5C</Color>
+    <Color x:Key="ColorDangerBg">#1A281618</Color>
+
+    <!-- Per-source routing colors (no gradients) -->
+    <Color x:Key="ColorSrcSoloCast">#A78BFA</Color>
+    <Color x:Key="ColorSrcWireless">#F472B6</Color>
+    <Color x:Key="ColorSrcCapture">#38BDF8</Color>
+    <Color x:Key="ColorSrcPcApps">#4ADE80</Color>
+    <Color x:Key="ColorSrcDiscordVoice">#FBBF24</Color>
+    <Color x:Key="ColorSendYellow">#FBBF24</Color>
+
+    <!-- Semi-transparent border colors (~55% opacity matching mock_v15) -->
+    <Color x:Key="ColorSrcSoloCastBorder">#8CA78BFA</Color>
+    <Color x:Key="ColorSrcWirelessBorder">#8CF472B6</Color>
+    <Color x:Key="ColorSrcCaptureBorder">#8C38BDF8</Color>
+    <Color x:Key="ColorSrcPcAppsBorder">#8C4ADE80</Color>
+    <Color x:Key="ColorSendYellowBorder">#8CFBBF24</Color>
+
+    <!-- Output under-band colors (matching mock_v15) -->
+    <Color x:Key="ColorBandEdifier">#38FB923C</Color>
+    <Color x:Key="ColorBandFiio">#2EE2E8F0</Color>
+    <Color x:Key="ColorBandInzone">#3860A5FA</Color>
+    <Color x:Key="ColorBandDiscord">#4D5865F2</Color>
+    <Color x:Key="ColorDiscordBrand">#5865F2</Color>
+
+    <!-- SolidColorBrushes -->
+    <SolidColorBrush x:Key="BrushBg" Color="{StaticResource ColorBg}" />
+    <SolidColorBrush x:Key="BrushCard" Color="{StaticResource ColorCard}" />
+    <SolidColorBrush x:Key="BrushCardHover" Color="{StaticResource ColorCardHover}" />
+    <SolidColorBrush x:Key="BrushBorder" Color="{StaticResource ColorBorder}" />
+    <SolidColorBrush x:Key="BrushBorderOuter" Color="{StaticResource ColorBorderOuter}" />
+    <SolidColorBrush x:Key="BrushMeterTrack" Color="{StaticResource ColorMeterTrack}" />
+    <SolidColorBrush x:Key="BrushTextPrimary" Color="{StaticResource ColorTextPrimary}" />
+    <SolidColorBrush x:Key="BrushTextTab" Color="{StaticResource ColorTextTab}" />
+    <SolidColorBrush x:Key="BrushTextSecondary" Color="{StaticResource ColorTextSecondary}" />
+    <SolidColorBrush x:Key="BrushAccent" Color="{StaticResource ColorAccent}" />
+    <SolidColorBrush x:Key="BrushDanger" Color="{StaticResource ColorDanger}" />
+    <SolidColorBrush x:Key="BrushDangerBorder" Color="{StaticResource ColorDangerBorder}" />
+    <SolidColorBrush x:Key="BrushDangerBg" Color="{StaticResource ColorDangerBg}" />
+
+    <SolidColorBrush x:Key="BrushSrcSoloCast" Color="{StaticResource ColorSrcSoloCast}" />
+    <SolidColorBrush x:Key="BrushSrcWireless" Color="{StaticResource ColorSrcWireless}" />
+    <SolidColorBrush x:Key="BrushSrcCapture" Color="{StaticResource ColorSrcCapture}" />
+    <SolidColorBrush x:Key="BrushSrcPcApps" Color="{StaticResource ColorSrcPcApps}" />
+    <SolidColorBrush x:Key="BrushSrcDiscordVoice" Color="{StaticResource ColorSrcDiscordVoice}" />
+    <SolidColorBrush x:Key="BrushSendYellow" Color="{StaticResource ColorSendYellow}" />
+    <SolidColorBrush x:Key="BrushDiscordBrand" Color="{StaticResource ColorDiscordBrand}" />
+
+    <SolidColorBrush x:Key="BrushSrcSoloCastBorder" Color="{StaticResource ColorSrcSoloCastBorder}" />
+    <SolidColorBrush x:Key="BrushSrcWirelessBorder" Color="{StaticResource ColorSrcWirelessBorder}" />
+    <SolidColorBrush x:Key="BrushSrcCaptureBorder" Color="{StaticResource ColorSrcCaptureBorder}" />
+    <SolidColorBrush x:Key="BrushSrcPcAppsBorder" Color="{StaticResource ColorSrcPcAppsBorder}" />
+    <SolidColorBrush x:Key="BrushSendYellowBorder" Color="{StaticResource ColorSendYellowBorder}" />
+
+    <!-- Typography (Fluent 2 aligned scale) -->
+    <!-- Bundled LINE Seed JP (SIL OFL 1.1). Relative URI resolves against this
+         dictionary's location (Themes/), hence ../Assets/Fonts/.
+         Regular=400 / Bold=700 live in family "LINE Seed JP"; the ExtraBold
+         file's legacy family name is "LINE Seed JP ExtraBold" (typo family
+         "LINE Seed JP", weight 800), so FontDisplay lists both names and
+         FontWeight="ExtraBold" selects the 800 face either way. -->
+    <FontFamily x:Key="FontUi">../Assets/Fonts/#LINE Seed JP, Yu Gothic UI, Meiryo UI, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="FontDisplay">../Assets/Fonts/#LINE Seed JP ExtraBold, ../Assets/Fonts/#LINE Seed JP, Yu Gothic UI, Meiryo UI, Segoe UI, sans-serif</FontFamily>
+    <FontFamily x:Key="FontMono">Cascadia Mono, Consolas, monospace</FontFamily>
+
+    <sys:Double x:Key="FontSizeTitle">19</sys:Double>
+    <sys:Double x:Key="FontSizeSubtitle">11</sys:Double>
+    <sys:Double x:Key="FontSizeSection">11.5</sys:Double>
+    <sys:Double x:Key="FontSizeCardTitle">13</sys:Double>
+    <sys:Double x:Key="FontSizeCardSub">11</sys:Double>
+    <sys:Double x:Key="FontSizeBadge">9.5</sys:Double>
+    <sys:Double x:Key="FontSizeFooter">10.5</sys:Double>
+
+    <!-- Fluent 2 4px-base Spacing Tokens -->
+    <Thickness x:Key="PadAppFrame">12,8,12,8</Thickness>
+    <Thickness x:Key="MarginAppOuter">4</Thickness>
+    <Thickness x:Key="PadCard">10,8,10,8</Thickness>
+    <Thickness x:Key="PadBanner">10,6,10,6</Thickness>
+    <Thickness x:Key="PadButton">12,4,12,4</Thickness>
+    <Thickness x:Key="PadButtonCompact">8,4,8,4</Thickness>
+    <Thickness x:Key="PadTab">12,4,12,4</Thickness>
+    <Thickness x:Key="PadTabContainer">4</Thickness>
+    <Thickness x:Key="PadBadge">4,1,4,1</Thickness>
+    <Thickness x:Key="PadMuteButton">8,2,8,2</Thickness>
+
+    <Thickness x:Key="MarginSectionBottom">0,0,0,8</Thickness>
+    <Thickness x:Key="MarginCardBottom">0,0,0,12</Thickness>
+    <Thickness x:Key="MarginHeaderBottom">0,0,0,6</Thickness>
+    <Thickness x:Key="MarginBannerBottom">0,0,0,8</Thickness>
+    <Thickness x:Key="MarginLegendTop">0,12,0,0</Thickness>
+    <Thickness x:Key="MarginFooterTop">0,6,0,0</Thickness>
+
+    <!-- Corner radii (4px scale) -->
+    <CornerRadius x:Key="RadiusApp">16</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">12</CornerRadius>
+    <CornerRadius x:Key="RadiusControl">8</CornerRadius>
+    <CornerRadius x:Key="RadiusBadge">4</CornerRadius>
+    <CornerRadius x:Key="RadiusMeter">2</CornerRadius>
+
+
+    <!-- Phase 2.14 section identity colors (Wave Link / Sonar inspired):
+         each section gets its own hue so top/bottom rows are distinguishable
+         at a glance. Output=green, App=sky/violet, Mic=amber, Send=blurple. -->
+    <Color x:Key="ColorSectionOutput">#4ADE80</Color>
+    <Color x:Key="ColorSectionOutputDeep">#14532D</Color>
+    <Color x:Key="ColorSectionApp">#38BDF8</Color>
+    <Color x:Key="ColorSectionAppDeep">#0C2D3F</Color>
+    <Color x:Key="ColorSectionMic">#FBBF24</Color>
+    <Color x:Key="ColorSectionMicDeep">#3A2A08</Color>
+    <Color x:Key="ColorSectionSend">#818CF8</Color>
+    <Color x:Key="ColorSectionSendDeep">#232347</Color>
+    <Color x:Key="ColorStripBody">#17171C</Color>
+    <Color x:Key="ColorStripInset">#101014</Color>
+    <SolidColorBrush x:Key="BrushSectionOutput" Color="{StaticResource ColorSectionOutput}" />
+    <SolidColorBrush x:Key="BrushSectionOutputDeep" Color="{StaticResource ColorSectionOutputDeep}" />
+    <SolidColorBrush x:Key="BrushSectionApp" Color="{StaticResource ColorSectionApp}" />
+    <SolidColorBrush x:Key="BrushSectionAppDeep" Color="{StaticResource ColorSectionAppDeep}" />
+    <SolidColorBrush x:Key="BrushSectionMic" Color="{StaticResource ColorSectionMic}" />
+    <SolidColorBrush x:Key="BrushSectionMicDeep" Color="{StaticResource ColorSectionMicDeep}" />
+    <SolidColorBrush x:Key="BrushSectionSend" Color="{StaticResource ColorSectionSend}" />
+    <SolidColorBrush x:Key="BrushSectionSendDeep" Color="{StaticResource ColorSectionSendDeep}" />
+    <SolidColorBrush x:Key="BrushStripBody" Color="{StaticResource ColorStripBody}" />
+    <!-- Phase 2.27: subsection panels (output / app / mic / send) sit on
+         the pane as tinted inset cards so the upper/lower split reads as
+         four distinct blocks instead of one flat list. -->
+    <Color x:Key="ColorPanelOutput">#12241A</Color>
+    <Color x:Key="ColorPanelOutputBorder">#2F6B45</Color>
+    <Color x:Key="ColorPanelApp">#102A3D</Color>
+    <Color x:Key="ColorPanelAppBorder">#2E6B8F</Color>
+    <Color x:Key="ColorPanelMic">#2A2110</Color>
+    <Color x:Key="ColorPanelMicBorder">#7A5C14</Color>
+    <Color x:Key="ColorPanelSend">#211D42</Color>
+    <Color x:Key="ColorPanelSendBorder">#4C4390</Color>
+    <SolidColorBrush x:Key="BrushPanelOutput" Color="{StaticResource ColorPanelOutput}" />
+    <SolidColorBrush x:Key="BrushPanelOutputBorder" Color="{StaticResource ColorPanelOutputBorder}" />
+    <SolidColorBrush x:Key="BrushPanelApp" Color="{StaticResource ColorPanelApp}" />
+    <SolidColorBrush x:Key="BrushPanelAppBorder" Color="{StaticResource ColorPanelAppBorder}" />
+    <SolidColorBrush x:Key="BrushPanelMic" Color="{StaticResource ColorPanelMic}" />
+    <SolidColorBrush x:Key="BrushPanelMicBorder" Color="{StaticResource ColorPanelMicBorder}" />
+    <SolidColorBrush x:Key="BrushPanelSend" Color="{StaticResource ColorPanelSend}" />
+    <SolidColorBrush x:Key="BrushPanelSendBorder" Color="{StaticResource ColorPanelSendBorder}" />
+    <SolidColorBrush x:Key="BrushStripInset" Color="{StaticResource ColorStripInset}" />
+
+    <!-- Phase 2.31: reference-image polish. Panels are radial glows
+         bleeding from the top-left corner (bright tint -> near black),
+         cards are dark vertical gradients, selected cards carry a
+         tinted radial surface; the image's soft light falloff is
+         approximated with multi-stop radial brushes. -->
+    <RadialGradientBrush x:Key="BrushWindowGrad" GradientOrigin="0.15,0" Center="0.15,0" RadiusX="1.3" RadiusY="1.1">
+        <GradientStop Color="#11161B" Offset="0" />
+        <GradientStop Color="#060708" Offset="0.65" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="BrushPaneListen" GradientOrigin="0.05,0" Center="0.05,0" RadiusX="1.15" RadiusY="1.25">
+        <GradientStop Color="#17402A" Offset="0" />
+        <GradientStop Color="#0C2417" Offset="0.45" />
+        <GradientStop Color="#07130C" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="BrushPaneRecord" GradientOrigin="0.05,0" Center="0.05,0" RadiusX="1.15" RadiusY="1.25">
+        <GradientStop Color="#4A360D" Offset="0" />
+        <GradientStop Color="#2A1E08" Offset="0.45" />
+        <GradientStop Color="#140E04" Offset="1" />
+    </RadialGradientBrush>
+    <SolidColorBrush x:Key="BrushPaneListenBorder" Color="#2F7A4D" />
+    <SolidColorBrush x:Key="BrushPaneRecordBorder" Color="#8A6A1F" />
+    <RadialGradientBrush x:Key="BrushPanelOutputGrad" GradientOrigin="0.06,0" Center="0.06,0" RadiusX="1.1" RadiusY="1.5">
+        <GradientStop Color="#1E5C3A" Offset="0" />
+        <GradientStop Color="#123B26" Offset="0.38" />
+        <GradientStop Color="#0A2115" Offset="0.72" />
+        <GradientStop Color="#07150D" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="BrushPanelAppGrad" GradientOrigin="0.06,0" Center="0.06,0" RadiusX="1.1" RadiusY="1.5">
+        <GradientStop Color="#1D5A85" Offset="0" />
+        <GradientStop Color="#123E5E" Offset="0.38" />
+        <GradientStop Color="#0A2438" Offset="0.72" />
+        <GradientStop Color="#061521" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="BrushPanelMicGrad" GradientOrigin="0.06,0" Center="0.06,0" RadiusX="1.1" RadiusY="1.5">
+        <GradientStop Color="#6B4E12" Offset="0" />
+        <GradientStop Color="#45330D" Offset="0.38" />
+        <GradientStop Color="#241A07" Offset="0.72" />
+        <GradientStop Color="#140E04" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="BrushPanelSendGrad" GradientOrigin="0.06,0" Center="0.06,0" RadiusX="1.1" RadiusY="1.5">
+        <GradientStop Color="#3D2E7A" Offset="0" />
+        <GradientStop Color="#2A1F57" Offset="0.38" />
+        <GradientStop Color="#180F36" Offset="0.72" />
+        <GradientStop Color="#0E0822" Offset="1" />
+    </RadialGradientBrush>
+
+    <!-- Cards: dark glass-like vertical falloff, brighter at the top
+         edge; hover lifts it; selected output/mic cards are tinted
+         radial surfaces in their section colour. -->
+    <LinearGradientBrush x:Key="BrushCardGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#262D37" Offset="0" />
+        <GradientStop Color="#161A20" Offset="0.32" />
+        <GradientStop Color="#0B0D10" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushCardHoverGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#313A46" Offset="0" />
+        <GradientStop Color="#1E242D" Offset="0.32" />
+        <GradientStop Color="#12161B" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushAppCardGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#1E242E" Offset="0" />
+        <GradientStop Color="#12161D" Offset="0.35" />
+        <GradientStop Color="#0C0F14" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="BrushSelectedOutputGrad" GradientOrigin="0.5,0" Center="0.5,0" RadiusX="1.1" RadiusY="1.2">
+        <GradientStop Color="#1C6B43" Offset="0" />
+        <GradientStop Color="#0F3D26" Offset="0.5" />
+        <GradientStop Color="#0A2417" Offset="1" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="BrushSelectedMicGrad" GradientOrigin="0.5,0" Center="0.5,0" RadiusX="1.1" RadiusY="1.2">
+        <GradientStop Color="#7A5A16" Offset="0" />
+        <GradientStop Color="#4A360D" Offset="0.5" />
+        <GradientStop Color="#241A07" Offset="1" />
+    </RadialGradientBrush>
+
+    <!-- Circular icon chip: slate radial with an off-centre highlight. -->
+    <RadialGradientBrush x:Key="BrushIconChip" GradientOrigin="0.35,0.28" Center="0.5,0.5" RadiusX="0.75" RadiusY="0.75">
+        <GradientStop Color="#3D4653" Offset="0" />
+        <GradientStop Color="#262D37" Offset="0.55" />
+        <GradientStop Color="#171C23" Offset="1" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="BrushHeadingChipListen" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#2E9E63" Offset="0" />
+        <GradientStop Color="#14532D" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushHeadingChipRecord" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#D9A62E" Offset="0" />
+        <GradientStop Color="#7A5A16" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushMuteGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#22262E" Offset="0" />
+        <GradientStop Color="#12151A" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushNodeGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#222833" Offset="0" />
+        <GradientStop Color="#141922" Offset="0.45" />
+        <GradientStop Color="#0C0F14" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- Phase 2.32: unify the non-main surfaces (drawers, toast, menu,
+         tooltip, footer, wiring window) with the same glassy radial /
+         vertical gradients as the main panels. -->
+    <RadialGradientBrush x:Key="BrushDrawerGrad" GradientOrigin="0.04,0" Center="0.04,0" RadiusX="1.15" RadiusY="1.6">
+        <GradientStop Color="#1C2A26" Offset="0" />
+        <GradientStop Color="#11181D" Offset="0.42" />
+        <GradientStop Color="#0A0D10" Offset="1" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="BrushDrawerInsetGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#171D24" Offset="0" />
+        <GradientStop Color="#0D1014" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushToastGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#F2243D2C" Offset="0" />
+        <GradientStop Color="#F214241A" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushToastErrorGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#F23D2222" Offset="0" />
+        <GradientStop Color="#F2241414" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="BrushMenuGrad" GradientOrigin="0.08,0" Center="0.08,0" RadiusX="1.2" RadiusY="1.4">
+        <GradientStop Color="#232B33" Offset="0" />
+        <GradientStop Color="#14181E" Offset="0.55" />
+        <GradientStop Color="#0D1014" Offset="1" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="BrushFooterGrad" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#141A17" Offset="0" />
+        <GradientStop Color="#0E1216" Offset="0.55" />
+        <GradientStop Color="#14110A" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushKeycapGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#20262F" Offset="0" />
+        <GradientStop Color="#11151B" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushThumbCapGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#F7FAF8" Offset="0" />
+        <GradientStop Color="#D3DCD6" Offset="0.42" />
+        <GradientStop Color="#8FA398" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- Phase 5.4: button surfaces. Ghost buttons get the same glassy
+         vertical falloff as cards (they were flat translucent, which
+         read as cheap next to the panels); the mix toggle is a
+         send-section violet gradient with a lit top edge. -->
+    <LinearGradientBrush x:Key="BrushGhostButtonGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#2A313B" Offset="0" />
+        <GradientStop Color="#171C23" Offset="0.45" />
+        <GradientStop Color="#0D1015" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushGhostButtonHoverGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#39434F" Offset="0" />
+        <GradientStop Color="#212933" Offset="0.45" />
+        <GradientStop Color="#141A21" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushMixButtonGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#7C6CE0" Offset="0" />
+        <GradientStop Color="#5B4BC4" Offset="0.45" />
+        <GradientStop Color="#3D2E8F" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushMixButtonHoverGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#9484F0" Offset="0" />
+        <GradientStop Color="#6D5BD6" Offset="0.45" />
+        <GradientStop Color="#4A3AA6" Offset="1" />
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="BrushMixButtonPressedGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#4A3AA6" Offset="0" />
+        <GradientStop Color="#3D2E8F" Offset="0.5" />
+        <GradientStop Color="#2A1F66" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BrushMixButtonBorder" Color="#A79BFA" />
+    <!-- Phase 5.25: confirm action in the show-all confirmation modal.
+         Green accent family (settings context), deep enough for
+         white bold text. -->
+    <LinearGradientBrush x:Key="BrushConfirmButtonGrad" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#2FBF71" Offset="0" />
+        <GradientStop Color="#1F9D55" Offset="0.45" />
+        <GradientStop Color="#14663A" Offset="1" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BrushConfirmButtonBorder" Color="#6EE7A8" />
+
+    <!-- Phase 5.30: tray-popup family. The tray popup (Phase 5.22)
+         reads well because it is flat: one dark surface, transparent
+         rows, a hover wash, and the selected device as a tinted row
+         with a 1px accent border. The main window adopts the same
+         flat surfaces; device/mic rows stay boxed+tinted (they are
+         a choice), app rows are an open hairline list. -->
+    <SolidColorBrush x:Key="BrushTrayPanel" Color="#0D1015" />
+    <SolidColorBrush x:Key="BrushTrayHover" Color="#1E242E" />
+    <SolidColorBrush x:Key="BrushTraySelectedOutput" Color="#16281C" />
+    <SolidColorBrush x:Key="BrushTraySelectedMic" Color="#2A2110" />
+    <SolidColorBrush x:Key="BrushTrayHairline" Color="#1E242E" />
+    <SolidColorBrush x:Key="BrushTrayPanelBorderOutput" Color="#23402E" />
+    <SolidColorBrush x:Key="BrushTrayPanelBorderMic" Color="#4A3A14" />
+    <SolidColorBrush x:Key="BrushTrayPanelBorderSend" Color="#342E5C" />
+    <SolidColorBrush x:Key="BrushDeviceIconChip" Color="#151A21" />
+
+    <!-- Phase 5.33: pane-area identity. 5.30 flattened everything to
+         the tray surface and the listen/record split became hard to
+         read, so each area gets its own flat tinted field + border
+         again (green = listen, amber = record/send) while rows and
+         panels keep the tray-popup flatness. -->
+    <SolidColorBrush x:Key="BrushPaneAreaListen" Color="#0C1B12" />
+    <SolidColorBrush x:Key="BrushPaneAreaListenBorder" Color="#2E6B45" />
+    <SolidColorBrush x:Key="BrushPaneAreaRecord" Color="#1B1407" />
+    <SolidColorBrush x:Key="BrushPaneAreaRecordBorder" Color="#7A5C14" />
+    <SolidColorBrush x:Key="BrushTrayPanelBorderApp" Color="#24506E" />
+
+</ResourceDictionary>

@@ -1,0 +1,32 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+publish/
+artifacts/
+
+# Visual Studio / Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Test / coverage
+TestResults/
+*.trx
+coverage*.json
+coverage*.xml
+
+# NuGet
+*.nupkg
+packages/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local settings / logs (app config lives in %APPDATA%, never commit it)
+*.log
+config.json
