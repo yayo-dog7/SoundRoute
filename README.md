@@ -4,7 +4,9 @@ Windowsの音まわり——出力デバイス切替、アプリごとの音量�
 
 「今どこから音が出ていて、どのアプリがどれくらいの音量で、マイクの音はどこへ送られているか」を、線でつないだ配線図として視覚的に管理できます。
 
-<p align="center"><img src="screenshot.png" width="420" alt="SoundRoute"></p>
+| 聞く（出力切替・アプリ音量） | 録音・送信（マイク切替） | 音のミックス（配線図） |
+|---|---|---|
+| <img src="screenshot-listen.png" width="280"> | <img src="screenshot-record.png" width="280"> | <img src="screenshot-mix.png" width="280"> |
 
 ## 機能
 
