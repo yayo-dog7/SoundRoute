@@ -14,6 +14,7 @@ public sealed class TrayIconService : IDisposable
     private readonly NotifyIcon _notifyIcon;
     private readonly Icon _generatedIcon;
     private bool _disposed;
+    private long _lastLeftClickTick;
 
     public event EventHandler? RestoreRequested;
     /// <summary>Phase 5.22: left-click toggles the EarTrumpet-style
@@ -39,10 +40,28 @@ public sealed class TrayIconService : IDisposable
         // Double-click = restore/open the main window. The first
         // click may briefly toggle the popup; RestoreFromTray hides
         // it again, so the final state is just the main window.
+        //
+        // Double-click is detected manually from MouseClick timing:
+        // NotifyIcon.MouseDoubleClick does not fire reliably for
+        // tray icons (v1.0.5 relied on it and double-clicking did
+        // nothing but toggle the popup twice). The MouseDoubleClick
+        // handler stays as a backup; RestoreRequested is idempotent.
         _notifyIcon.MouseClick += (_, e) =>
         {
-            if (e.Button == MouseButtons.Left)
+            if (e.Button != MouseButtons.Left)
+                return;
+            var now = Environment.TickCount64;
+            if (_lastLeftClickTick != 0 &&
+                now - _lastLeftClickTick <= SystemInformation.DoubleClickTime)
+            {
+                _lastLeftClickTick = 0;
+                RestoreRequested?.Invoke(this, EventArgs.Empty);
+            }
+            else
+            {
+                _lastLeftClickTick = now;
                 PopupRequested?.Invoke(this, EventArgs.Empty);
+            }
         };
         _notifyIcon.MouseDoubleClick += (_, e) =>
         {
