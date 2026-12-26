@@ -59,6 +59,9 @@ public sealed class VoicemeeterRemoteService : IDisposable
     [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Ansi)]
     private delegate int GetParameterStringDelegate(
         [MarshalAs(UnmanagedType.LPStr)] string name, StringBuilder buffer);
+    [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
+    private delegate int GetParameterStringWDelegate(
+        [MarshalAs(UnmanagedType.LPWStr)] string name, StringBuilder buffer);
 
     private LoginDelegate? _login;
     private LogoutDelegate? _logout;
@@ -68,6 +71,7 @@ public sealed class VoicemeeterRemoteService : IDisposable
     private GetParameterFloatDelegate? _getParameterFloat;
     private SetParameterFloatDelegate? _setParameterFloat;
     private GetParameterStringDelegate? _getParameterString;
+    private GetParameterStringWDelegate? _getParameterStringW;
 
     public VoicemeeterRemoteService(LocalLogger logger)
     {
@@ -153,6 +157,7 @@ public sealed class VoicemeeterRemoteService : IDisposable
                 _getParameterFloat = GetDelegate<GetParameterFloatDelegate>("VBVMR_GetParameterFloat");
                 _setParameterFloat = GetDelegate<SetParameterFloatDelegate>("VBVMR_SetParameterFloat");
                 _getParameterString = GetDelegate<GetParameterStringDelegate>("VBVMR_GetParameterStringA");
+                _getParameterStringW = GetDelegate<GetParameterStringWDelegate>("VBVMR_GetParameterStringW");
                 IsDllAvailable = _login != null && _getParameterFloat != null && _setParameterFloat != null;
                 _logger.Info($"VoicemeeterRemote64.dll loaded: {path} (available={IsDllAvailable})");
                 return IsDllAvailable;
@@ -478,6 +483,24 @@ public sealed class VoicemeeterRemoteService : IDisposable
 
     private string GetString(string name)
     {
+        // Unicode first: strip labels / device names on a Japanese
+        // Windows can contain Japanese text that the ANSI getter
+        // returns empty or mangled, and name-based strip mapping
+        // then silently fails (wire/gain become display-only).
+        if (_getParameterStringW != null)
+        {
+            try
+            {
+                var buffer = new StringBuilder(512);
+                if (_getParameterStringW(name, buffer) == 0 &&
+                    buffer.Length > 0)
+                    return buffer.ToString().Trim();
+            }
+            catch
+            {
+                // Fall through to the ANSI getter.
+            }
+        }
         if (_getParameterString == null)
             return string.Empty;
         try
@@ -499,6 +522,10 @@ public sealed class VoicemeeterRemoteService : IDisposable
         {
             if (!_loggedIn)
                 return [];
+            // Remote API synchronization: polling IsParametersDirty
+            // is what refreshes the client's parameter cache.
+            try { _isParametersDirty?.Invoke(); }
+            catch { /* reads below report what they can */ }
             var strips = new List<VoicemeeterStripInfo>();
             for (var i = 0; i < StripCount; i++)
             {

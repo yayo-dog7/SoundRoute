@@ -2575,12 +2575,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 st.Label.Contains(t, StringComparison.OrdinalIgnoreCase) ||
                 st.DeviceName.Contains(t, StringComparison.OrdinalIgnoreCase));
 
-        TryMap("solocast", st => Contains(st, "SoloCast", "HyperX"));
+        TryMap("solocast", st => Contains(st, "SoloCast", "Solo Cast", "HyperX"));
         TryMap("wireless", st => Contains(st, "Wireless"));
         TryMap("capture", st => Contains(st, "MiraBox", "CABLE", "Capture", "キャプチャ"));
         TryMap("discordvoice", st => Contains(st, "Discord"));
         // PC sound = first virtual input strip (Voicemeeter Input / VAIO).
         TryMap("pcapps", st => st.Index >= _voicemeeter.HardwareStripCount);
+        // Fallback by strip order for anything name matching missed
+        // (empty/mangled label or device name): hardware strips in
+        // order are the two mics then the capture board on the
+        // reference setup, virtual strips are PC sound then AUX.
+        // Without this an unidentified mic stays display-only and
+        // its wire/gain silently never reach Voicemeeter.
+        foreach (var sourceId in new[] { "solocast", "wireless", "capture" })
+        {
+            if (!map.ContainsKey(sourceId))
+                TryMap(sourceId, st => st.Index < _voicemeeter.HardwareStripCount);
+        }
+        if (!map.ContainsKey("discordvoice"))
+            TryMap("discordvoice", st => st.Index >= _voicemeeter.HardwareStripCount);
         return map;
     }
 
@@ -2630,7 +2643,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(CanAdjustSoloCast));
             OnPropertyChanged(nameof(CanAdjustWireless));
             _logger.Info("Voicemeeter strip map: " +
-                string.Join(", ", map.Select(kv => $"{kv.Key}=Strip[{kv.Value}]")));
+                string.Join(", ", map.Select(kv => $"{kv.Key}=Strip[{kv.Value}]")) +
+                " | strips: " + string.Join("; ", strips.Select(st =>
+                    $"[{st.Index}] label='{st.Label}' device='{st.DeviceName}' " +
+                    $"gain={st.GainDb:0.0} B1={(st.SendB1 ? 1 : 0)} B2={(st.SendB2 ? 1 : 0)}")));
         }
         IsVoicemeeterConnected = true;
 
@@ -2725,11 +2741,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         IsStreamRouteReady = running && busB2?.Status == AudioDeviceStatus.Active;
         IsBus3RouteReady = running && busB3?.Status == AudioDeviceStatus.Active;
         // Phase 5.14: B3 exists only on Potato. Show the third
-        // destination when the engine says Potato or an Out B3
-        // endpoint is present; once seen it stays (endpoint lists
-        // can flicker during re-enumeration).
-        if (_voicemeeter.VoicemeeterType == 3 || busB3 != null)
-            IsBus3Available = true;
+        // destination only when the engine itself says Potato;
+        // an Out B3 endpoint can linger on a Banana PC and must
+        // not bring the destination back.
+        IsBus3Available = _voicemeeter.VoicemeeterType == 3;
         // Effective receiver line per destination: the user's
         // override when set, else the actual endpoint name.
         foreach (var item in MixDestinations)
