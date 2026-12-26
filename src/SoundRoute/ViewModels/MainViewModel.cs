@@ -1615,7 +1615,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _lastVoicemeeterProcessCheck = now;
         try
         {
-            foreach (var name in new[] { "voicemeeterpro_x64", "voicemeeter_x64", "voicemeeterpro", "voicemeeter" })
+            foreach (var name in new[]
+                 {
+                     // Banana x64 is voicemeeter8x64 (the edition on
+                     // the reference PC); Potato / basic names too.
+                     "voicemeeter8x64", "voicemeeter8",
+                     "voicemeeterpro_x64", "voicemeeterprox64", "voicemeeterpro",
+                     "voicemeeter_x64", "voicemeeterx64", "voicemeeter"
+                 })
             {
                 var processes = Process.GetProcessesByName(name);
                 try
@@ -2594,7 +2601,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(VoicemeeterGuideStatusText));
         }
 
-        if (!_voicemeeter.IsLoggedIn || !voicemeeterProcessRunning)
+        if (!_voicemeeter.IsLoggedIn ||
+            (!voicemeeterProcessRunning && !_voicemeeter.IsServerRunning))
         {
             IsVoicemeeterConnected = false;
             VoicemeeterStatusText = !_voicemeeter.IsDllAvailable
@@ -2708,6 +2716,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             d.FriendlyName.Contains("Voicemeeter Out", StringComparison.OrdinalIgnoreCase));
         var running = IsVoicemeeterRunning();
         RefreshVoicemeeterState(running);
+        // The Remote API probe is authoritative when it answers.
+        running = running || _voicemeeter.IsServerRunning;
 
         DiscordBusName = ShortBusName(busB1?.FriendlyName, "Voicemeeter Out B1");
         StreamBusName = ShortBusName(busB2?.FriendlyName, "Voicemeeter Out B2");
@@ -2927,13 +2937,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool StreamMixSoloCast
     {
         get => IsLinkEnabled("solocast", "streammix");
-        set { SetLinkEnabled("solocast", "streammix", value); NotifyStreamMixChanged(); }
+        set => SetRoutingLink("solocast", "streammix", value);
     }
 
     public bool StreamMixWireless
     {
         get => IsLinkEnabled("wireless", "streammix");
-        set { SetLinkEnabled("wireless", "streammix", value); NotifyStreamMixChanged(); }
+        set => SetRoutingLink("wireless", "streammix", value);
     }
 
     public bool StreamMixMic
@@ -2941,9 +2951,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         get => IsLinkEnabled("solocast", "streammix") || IsLinkEnabled("wireless", "streammix");
         set
         {
-            SetLinkEnabled("solocast", "streammix", value);
-            SetLinkEnabled("wireless", "streammix", value);
-            NotifyStreamMixChanged();
+            SetRoutingLink("solocast", "streammix", value);
+            SetRoutingLink("wireless", "streammix", value);
         }
     }
 
@@ -2971,13 +2980,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public bool DiscordSendSoloCast
     {
         get => IsLinkEnabled("solocast", "discord");
-        set { SetLinkEnabled("solocast", "discord", value); NotifyDiscordMixChanged(); }
+        set => SetRoutingLink("solocast", "discord", value);
     }
 
     public bool DiscordSendWireless
     {
         get => IsLinkEnabled("wireless", "discord");
-        set { SetLinkEnabled("wireless", "discord", value); NotifyDiscordMixChanged(); }
+        set => SetRoutingLink("wireless", "discord", value);
     }
 
     private void NotifyDiscordMixChanged(bool save = true, bool visual = true)

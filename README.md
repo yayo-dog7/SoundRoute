@@ -35,9 +35,10 @@ Voicemeeter連携とINZONE自動切替は、該当するソフト／機器がな
 
 ## インストール
 
-1. [Releases](../../releases) から最新の `SoundRoute-vX.Y.Z-win-x64.zip` をダウンロードします
-2. zipを展開し、`SoundRoute.exe` を実行します（インストーラーはありません。フォルダごと好きな場所に置いてください）
-3. 設定は `%APPDATA%\SoundRoute\config.json` に保存されます。アンインストールはフォルダとこの設定フォルダを削除するだけです
+1. [Releases](../../releases) から最新の `SoundRoute.exe` をダウンロードします
+2. ダウンロードした `SoundRoute.exe` を好きな場所に置いて実行します（インストーラーはありません）
+3. 設定は `%APPDATA%\SoundRoute\config.json` に保存されます。アンインストールは `SoundRoute.exe` とこの設定フォルダを削除するだけです
+4. 更新するときは、新しい `SoundRoute.exe` で古いものを置き換えてください。設定はそのまま引き継がれます
 
 ### SmartScreenの警告が出た場合
 
@@ -62,7 +63,7 @@ Voicemeeter連携とINZONE自動切替は、該当するソフト／機器がな
 
 ## トラブルシュート
 
-- **起動しない／SmartScreenで止まる**: 上記のSmartScreen案内を参照してください。zipは展開してから実行してください（zip内のまま実行しない）
+- **起動しない／SmartScreenで止まる**: 上記のSmartScreen案内を参照してください
 - **ショートカットキーが効かない**: 他のアプリと競合している可能性があります。設定→ショートカットキーで別の組み合わせに変更してください
 - **ミックスの配線が反映されない**: Voicemeeterが起動しているか、Discord／OBS側の入力に `Voicemeeter Out B1`（または設定した送信先） が選ばれているかを確認してください。アプリの送信先名の下に、選ぶべき受け取り名が表示されます
 - **INZONE Budsの自動切替が動かない**: INZONE Hub等がデバイスを掴んでいると検知できません。フッターの表示で状態を確認し、競合するアプリを終了してください
