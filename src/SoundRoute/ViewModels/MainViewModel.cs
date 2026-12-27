@@ -2051,7 +2051,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 _updateReleaseUrl = info.ReleaseUrl;
                 _updateInfo = info;
                 UpdateAvailableText = $"新しいバージョン v{info.Version} があります（クリックで更新）";
-                ReportInfo(UpdateAvailableText);
+                ReportInfo(UpdateAvailableText, isUpdate: true);
             });
         });
     }
@@ -3167,6 +3167,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _isStatusError, value);
     }
 
+    private bool _isStatusUpdate;
+
+    /// <summary>True while the status toast is the update notice:
+    /// the toast becomes clickable and starts the one-click
+    /// update, matching what its text promises. Other toasts stay
+    /// hit-test transparent.</summary>
+    public bool IsStatusUpdate
+    {
+        get => _isStatusUpdate;
+        private set => SetProperty(ref _isStatusUpdate, value);
+    }
+
     public bool IsAppListExpanded
     {
         get => _isAppListExpanded;
@@ -4199,16 +4211,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public void ReportError(string message)
     {
         IsStatusError = true;
+        IsStatusUpdate = false;
         StatusMessage = message;
         ScheduleStatusDismiss(TimeSpan.FromSeconds(8));
     }
 
-    public void ReportInfo(string message)
+    public void ReportInfo(string message, bool isUpdate = false)
     {
         IsStatusError = false;
+        IsStatusUpdate = isUpdate;
         StatusMessage = message;
         // Phase 2.7: the banner must not stay up forever; info auto-hides.
-        ScheduleStatusDismiss(TimeSpan.FromSeconds(4));
+        // The update toast stays a bit longer so it can be clicked.
+        ScheduleStatusDismiss(TimeSpan.FromSeconds(isUpdate ? 10 : 4));
     }
 
     private void ScheduleStatusDismiss(TimeSpan delay)
@@ -4225,6 +4240,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         _statusDismissTimer?.Stop();
         StatusMessage = string.Empty;
+        IsStatusUpdate = false;
     }
 
     public bool SwitchDefaultBySlot(string slotId)

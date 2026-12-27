@@ -1248,13 +1248,20 @@
             <!-- ==================== STATUS TOAST (Phase 2.23 overlay) ====================
                  Last child of the root Grid + RowSpan + ZIndex: floats in
                  front of the content, so showing/hiding never moves the
-                 layout. Hit-test transparent so it never blocks clicks. -->
+                 layout. Hit-test transparent so it never blocks clicks,
+                 except the update notice: clicking it starts the
+                 one-click update, as its text says. -->
             <Border Grid.Row="0" Grid.RowSpan="9" Panel.ZIndex="100"
                     HorizontalAlignment="Center" VerticalAlignment="Top"
                     Margin="0,48,0,0" MaxWidth="520"
-                    Padding="16,9,16,9" IsHitTestVisible="False"
+                    Padding="16,9,16,9"
+                    IsHitTestVisible="{Binding IsStatusUpdate}"
                     CornerRadius="14" BorderThickness="1"
                     Visibility="{Binding HasStatusMessage, Converter={StaticResource BoolToVis}}">
+                <Border.InputBindings>
+                    <MouseBinding MouseAction="LeftClick"
+                                  Command="{Binding OpenUpdateReleaseCommand}" />
+                </Border.InputBindings>
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="20" ShadowDepth="5" Opacity="0.6" Color="Black" />
                 </Border.Effect>
@@ -1263,6 +1270,9 @@
                         <Setter Property="Background" Value="{StaticResource BrushToastGrad}" />
                         <Setter Property="BorderBrush" Value="#8C4ADE80" />
                         <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsStatusUpdate}" Value="True">
+                                <Setter Property="Cursor" Value="Hand" />
+                            </DataTrigger>
                             <DataTrigger Binding="{Binding IsStatusError}" Value="True">
                                 <Setter Property="Background" Value="{StaticResource BrushToastErrorGrad}" />
                                 <Setter Property="BorderBrush" Value="{StaticResource BrushDangerBorder}" />
