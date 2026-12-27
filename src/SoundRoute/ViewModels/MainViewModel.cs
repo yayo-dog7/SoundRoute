@@ -1994,9 +1994,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public string DongleAutoSwitchMenuHeader =>
         _config.DongleAutoSwitch.Enabled ? "INZONE自動切替（ON）" : "INZONE自動切替（OFF）";
 
-    // Phase 5.19: update check (notification only).
+    // Update check + one-click update.
     private string _updateAvailableText = string.Empty;
     private string? _updateReleaseUrl;
+    private UpdateCheckService.UpdateInfo? _updateInfo;
+    private bool _updateInstalling;
 
     public bool HasUpdateAvailable => !string.IsNullOrEmpty(_updateAvailableText);
 
@@ -2041,7 +2043,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             {
                 if (_disposed) return;
                 _updateReleaseUrl = info.ReleaseUrl;
-                UpdateAvailableText = $"新しいバージョン v{info.Version} があります";
+                _updateInfo = info;
+                UpdateAvailableText = $"新しいバージョン v{info.Version} があります（クリックで更新）";
                 ReportInfo(UpdateAvailableText);
             });
         });
@@ -2049,19 +2052,58 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private void OpenUpdateRelease()
     {
-        if (string.IsNullOrWhiteSpace(_updateReleaseUrl)) return;
-        try
+        // One-click update: download, swap exe, relaunch. Falls
+        // back to opening the release page when no asset is known.
+        if (_updateInstalling) return;
+        var info = _updateInfo;
+        if (info == null || string.IsNullOrWhiteSpace(info.AssetUrl))
         {
-            Process.Start(new ProcessStartInfo
+            if (string.IsNullOrWhiteSpace(_updateReleaseUrl)) return;
+            try
             {
-                FileName = _updateReleaseUrl,
-                UseShellExecute = true
-            });
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = _updateReleaseUrl,
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger.Warn($"Failed to open release page: {ex.Message}");
+            }
+            return;
         }
-        catch (Exception ex)
+
+        _updateInstalling = true;
+        UpdateAvailableText = $"v{info.Version} をダウンロード中… 0%";
+        var progress = new Progress<int>(percent =>
+            _dispatcher.BeginInvoke(() =>
+            {
+                if (!_disposed)
+                    UpdateAvailableText =
+                        $"v{info.Version} をダウンロード中… {percent}%";
+            }));
+        _ = Task.Run(async () =>
         {
-            _logger.Warn($"Failed to open release page: {ex.Message}");
-        }
+            var ok = await new UpdateCheckService(_logger)
+                .DownloadAndApplyAsync(info, progress)
+                .ConfigureAwait(false);
+            _dispatcher.BeginInvoke(() =>
+            {
+                _updateInstalling = false;
+                if (ok)
+                {
+                    // New version already launched; exit this one.
+                    Application.Current.Shutdown();
+                }
+                else if (!_disposed)
+                {
+                    UpdateAvailableText =
+                        $"v{info.Version} の更新に失敗しました（クリックで再試行）";
+                    ReportError("更新に失敗しました。ログを確認してください。");
+                }
+            });
+        });
     }
 
     /// <summary>Called at the end of every ApplyDevicesSnapshot (UI

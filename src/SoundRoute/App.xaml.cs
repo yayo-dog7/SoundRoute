@@ -15,7 +15,10 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnCurrentDomainUnhandledException;
 
-        Logger.Info("SoundRoute Phase 2.2 (optimistic UI, Windows mixer rows, differential wire redraw) starting.");
+        // Remove the previous exe left by a one-click update.
+        UpdateCheckService.CleanupOldExe();
+
+        Logger.Info("SoundRoute starting.");
     }
 
     protected override void OnExit(ExitEventArgs e)

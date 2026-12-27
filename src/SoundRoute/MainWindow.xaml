@@ -1136,12 +1136,12 @@
                                        Foreground="{StaticResource BrushTextPrimary}"
                                        TextWrapping="Wrap" VerticalAlignment="Center" />
                         </StackPanel>
-                        <!-- Phase 5.19: newer release found; click opens the release page -->
+                        <!-- Newer release found; click downloads, swaps exe, relaunches -->
                         <Button Grid.Column="1" Command="{Binding OpenUpdateReleaseCommand}"
                                 Style="{StaticResource GhostButtonStyle}"
                                 Padding="8,2" Margin="14,0,0,0" VerticalAlignment="Center"
                                 Visibility="{Binding HasUpdateAvailable, Converter={StaticResource BoolToVis}}"
-                                ToolTip="リリースページを開く">
+                                ToolTip="クリックで更新して再起動">
                             <TextBlock Text="{Binding UpdateAvailableText}"
                                        FontSize="{StaticResource FontSizeFooter}"
                                        Foreground="{StaticResource BrushAccent}" />
