@@ -1389,11 +1389,21 @@ public partial class MainWindow : Window
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        // Close every auxiliary window, not just some: the switch
+        // popup is only Hide()n after showing, so leaving it open
+        // (hidden) kept the process alive after exit -- the exe
+        // stayed locked and could not be replaced on update.
+        // Tray residence is Hide() on minimize, unaffected by this.
+        _switchPopup?.Close();
         _trayPopup?.Close();
         _wiringWindow?.Close();
+        _settingsWindow?.Close();
         _hotkeyService.HotkeyPressed -= OnHotkeyPressed;
         _hotkeyService.Dispose();
         _trayIconService.Dispose();
         _viewModel.Dispose();
+        // Belt and braces with ShutdownMode=OnMainWindowClose:
+        // exiting must always end the process.
+        Application.Current.Shutdown();
     }
 }
