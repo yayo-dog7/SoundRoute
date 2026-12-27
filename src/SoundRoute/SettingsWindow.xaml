@@ -368,7 +368,7 @@
                                       Style="{StaticResource StreamCheckBoxStyle}"
                                       Margin="0,3" VerticalAlignment="Center"
                                       IsChecked="{Binding DongleAutoSwitchEnabled, Mode=TwoWay}" />
-                            <CheckBox Content="更新チェック（起動時に新しいバージョンを確認）"
+                            <CheckBox Content="更新チェック（起動時と常駐中3時間ごとに新しいバージョンを確認）"
                                       Style="{StaticResource StreamCheckBoxStyle}"
                                       Margin="0,3" VerticalAlignment="Center"
                                       IsChecked="{Binding UpdateCheckEnabled, Mode=TwoWay}" />

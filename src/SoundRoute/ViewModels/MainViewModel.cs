@@ -1999,6 +1999,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string? _updateReleaseUrl;
     private UpdateCheckService.UpdateInfo? _updateInfo;
     private bool _updateInstalling;
+    private DispatcherTimer? _updateCheckTimer;
+    private string? _updateNotifiedVersion;
 
     /// <summary>Header badge text, from the assembly version so it
     /// can never drift from the actual release (it was hardcoded
@@ -2028,7 +2030,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged();
             OnPropertyChanged(nameof(UpdateCheckMenuHeader));
             SaveConfigAsync();
-            if (value) StartUpdateCheck();
+            if (value)
+            {
+                StartUpdateCheck();
+                StartUpdateCheckTimer();
+            }
+            else
+            {
+                _updateCheckTimer?.Stop();
+            }
         }
     }
 
@@ -2036,6 +2046,31 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         UpdateCheckEnabled ? "更新チェック（ON）" : "更新チェック（OFF）";
 
     public ICommand OpenUpdateReleaseCommand { get; private set; } = null!;
+
+    /// <summary>Periodic re-check while resident (tray included):
+    /// every 3 hours, so a release published during a long session
+    /// is noticed without restarting. The toast is shown once per
+    /// version; the footer button stays until updated.</summary>
+    private void StartUpdateCheckTimer()
+    {
+        if (_updateCheckTimer != null)
+        {
+            if (!_updateCheckTimer.IsEnabled)
+                _updateCheckTimer.Start();
+            return;
+        }
+        _updateCheckTimer = new DispatcherTimer(
+            DispatcherPriority.Background, _dispatcher)
+        {
+            Interval = TimeSpan.FromHours(3)
+        };
+        _updateCheckTimer.Tick += (_, _) =>
+        {
+            if (!_disposed && !_updateInstalling)
+                StartUpdateCheck();
+        };
+        _updateCheckTimer.Start();
+    }
 
     private void StartUpdateCheck()
     {
@@ -2050,8 +2085,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 if (_disposed) return;
                 _updateReleaseUrl = info.ReleaseUrl;
                 _updateInfo = info;
+                if (_updateInstalling) return;
                 UpdateAvailableText = $"新しいバージョン v{info.Version} があります（クリックで更新）";
-                ReportInfo(UpdateAvailableText, isUpdate: true);
+                if (_updateNotifiedVersion != info.Version)
+                {
+                    _updateNotifiedVersion = info.Version;
+                    ReportInfo(UpdateAvailableText, isUpdate: true);
+                }
             });
         });
     }
@@ -4159,6 +4199,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         // Phase 5.19: update check on launch (silent on failure).
         OpenUpdateReleaseCommand = new RelayCommand(_ => OpenUpdateRelease());
         StartUpdateCheck();
+        if (UpdateCheckEnabled)
+            StartUpdateCheckTimer();
 
         // Phase 4: restore the capture monitor if it was left on and
         // auto-start is enabled. Legacy-path detection runs either way
@@ -6386,6 +6428,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _logger.Warn($"Final config save failed: {ex.Message}");
         }
         _meterTimer.Stop();
+        _updateCheckTimer?.Stop();
         _sessionRetryTimer?.Stop();
         _audioService.DevicesChanged -= OnDevicesChanged;
         _captureMonitor?.Dispose();
