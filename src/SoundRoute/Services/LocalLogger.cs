@@ -19,7 +19,9 @@ namespace SoundRoute.Services;
 public sealed class LocalLogger
 {
     private readonly string _logDir;
-    private readonly BlockingCollection<string> _queue = new();
+    // Bounded: if the disk stalls, drop log lines instead of
+    // letting the queue (and memory) grow without limit.
+    private readonly BlockingCollection<string> _queue = new(boundedCapacity: 1024);
     private readonly Thread _writerThread;
 
     public LocalLogger()
@@ -68,7 +70,7 @@ public sealed class LocalLogger
 
         try
         {
-            _queue.Add(sb.ToString());
+            _queue.TryAdd(sb.ToString());
         }
         catch
         {
@@ -80,6 +82,7 @@ public sealed class LocalLogger
     {
         StreamWriter? writer = null;
         string? writerPath = null;
+        PruneOldLogs();
         try
         {
             foreach (var first in _queue.GetConsumingEnumerable())
@@ -120,6 +123,33 @@ public sealed class LocalLogger
         finally
         {
             try { writer?.Dispose(); } catch { }
+        }
+    }
+
+    /// <summary>Daily log files were kept forever; keep the last
+    /// 14 days so a long-lived install does not accumulate them.</summary>
+    private void PruneOldLogs()
+    {
+        try
+        {
+            var cutoff = DateTime.Now.AddDays(-14);
+            foreach (var path in Directory.EnumerateFiles(_logDir, "soundroute_*.log"))
+            {
+                try
+                {
+                    if (File.GetLastWriteTime(path) < cutoff &&
+                        !string.Equals(path, CurrentLogPath, StringComparison.OrdinalIgnoreCase))
+                        File.Delete(path);
+                }
+                catch
+                {
+                    // A locked/undeletable old log is not worth failing over.
+                }
+            }
+        }
+        catch
+        {
+            // Logging must never crash the application.
         }
     }
 }

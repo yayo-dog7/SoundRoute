@@ -4120,11 +4120,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _meterTimer.Start();
     }
 
-    private IEnumerable<DeviceCardViewModel> HardwareSlots =>
-        [SoloCast, Wireless, Capture, Edifier, Fiio, Inzone, Discord];
+    // Cached arrays: these were collection expressions allocating a
+    // fresh array on every access, including the 66ms meter tick.
+    private DeviceCardViewModel[]? _hardwareSlots;
+    private DeviceCardViewModel[] HardwareSlots =>
+        _hardwareSlots ??= [SoloCast, Wireless, Capture, Edifier, Fiio, Inzone, Discord];
 
-    private IEnumerable<DeviceCardViewModel> AllCards =>
-        [SoloCast, Wireless, Capture, PcApps, Edifier, Fiio, Inzone, Discord, StreamMix];
+    private DeviceCardViewModel[]? _allCards;
+    private DeviceCardViewModel[] AllCards =>
+        _allCards ??= [SoloCast, Wireless, Capture, PcApps, Edifier, Fiio, Inzone, Discord, StreamMix];
 
     private DeviceCardViewModel? FindCard(string slotId) =>
         AllCards.FirstOrDefault(c => string.Equals(c.SlotId, slotId, StringComparison.OrdinalIgnoreCase));
@@ -5804,13 +5808,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         InputNowText = $"入力: {micName}";
     }
 
+    private bool IsHardwareSlot(DeviceCardViewModel card)
+    {
+        foreach (var slot in HardwareSlots)
+            if (ReferenceEquals(slot, card))
+                return true;
+        return false;
+    }
+
     private void ApplyMeterPeaks(IReadOnlyDictionary<string, float> peaks)
     {
         var threshold = _config.SignalActiveThreshold;
         var offThreshold = threshold * 0.6;
         var visualDirty = false;
 
-        foreach (var card in HardwareSlots.Concat(RenderDevices).Concat(CaptureDevices).Distinct())
+        // Allocation-free equivalent of
+        // HardwareSlots.Concat(RenderDevices).Concat(CaptureDevices).Distinct()
+        // (this runs every meter tick, ~15x/s): dynamic collections can
+        // contain the fixed slot cards, so skip reference duplicates.
+        void ApplyCard(DeviceCardViewModel card)
         {
             double rawPeak = 0;
             if (card.IsConnected && !string.IsNullOrEmpty(card.EndpointId) &&
@@ -5836,6 +5852,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 visualDirty = true;
             }
         }
+
+        foreach (var card in HardwareSlots)
+            ApplyCard(card);
+        foreach (var card in RenderDevices)
+            if (!IsHardwareSlot(card))
+                ApplyCard(card);
+        foreach (var card in CaptureDevices)
+            if (!IsHardwareSlot(card))
+                ApplyCard(card);
 
         // Aggregate PC Apps peak from active render sessions.
         var maxSessionPeak = AppSessions.Count > 0 ? AppSessions.Max(s => s.PeakLevel) : 0;

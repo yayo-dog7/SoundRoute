@@ -92,6 +92,13 @@ public sealed class AppIconService
         if (string.IsNullOrWhiteSpace(executablePath))
             return _genericIcon;
 
+        // Bound the cache: one frozen 32x32 icon per distinct exe
+        // ever seen would otherwise accumulate for the whole run.
+        // Clearing at 256 (~1 MB of bitmaps) just re-extracts on
+        // next sight; icons currently on screen keep their source.
+        if (_iconCache.Count >= 256 && !_iconCache.ContainsKey(executablePath))
+            _iconCache.Clear();
+
         return _iconCache.GetOrAdd(executablePath, path =>
         {
             try
