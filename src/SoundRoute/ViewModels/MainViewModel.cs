@@ -2000,6 +2000,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private UpdateCheckService.UpdateInfo? _updateInfo;
     private bool _updateInstalling;
 
+    /// <summary>Header badge text, from the assembly version so it
+    /// can never drift from the actual release (it was hardcoded
+    /// and stuck at v1.0.6).</summary>
+    public string AppVersionText =>
+        $"v{UpdateCheckService.CurrentVersion.ToString(3)}";
+
     public bool HasUpdateAvailable => !string.IsNullOrEmpty(_updateAvailableText);
 
     public string UpdateAvailableText
