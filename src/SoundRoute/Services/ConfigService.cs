@@ -96,9 +96,10 @@ public sealed class ConfigService
             loaded.VoicemeeterGuideDismissed ??= false;
             // Phase 5.19: update check on by default.
             loaded.UpdateCheckEnabled ??= true;
-            // Phase 5.14: send destinations per bus (B1/B2/B3); older
-            // config.json files get the Discord / OBS defaults, and a
-            // hand-edited file missing a bus is completed in order.
+            // Send destination (B1 only since v1.2.0); older
+            // config.json files get the Discord default. Leftover
+            // B2/B3 entries are pruned by the view-model migration.
+            loaded.PendingAppOutputResets ??= new();
             loaded.MixDestinations ??= new();
             foreach (var def in defaultsForMerge.MixDestinations)
             {

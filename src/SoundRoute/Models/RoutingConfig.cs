@@ -38,13 +38,19 @@ public sealed class RoutingConfig
     /// across restarts. Removing the entry restores the default name.</summary>
     public Dictionary<string, string> AppNames { get; set; } = new();
 
-    /// <summary>Phase 2.21: per-app output endpoint, keyed by the stable
-    /// app group key (same key as AppNames) with the render Endpoint ID
-    /// as the value. No entry = Windows default output. Windows itself
-    /// persists the preference per executable, but SoundRoute also
-    /// reapplies it when a new process/session of the app appears, so
-    /// the routing survives app restarts even where Windows forgets.</summary>
+    /// <summary>Legacy per-app output endpoints (feature removed in
+    /// v1.2.0). Kept only so older config.json files still load; on
+    /// first launch the keys move to PendingAppOutputResets and this
+    /// dictionary is cleared. SoundRoute never writes a per-app
+    /// output endpoint again.</summary>
     public Dictionary<string, string> AppOutputEndpoints { get; set; } = new();
+
+    /// <summary>v1.2.0 migration: app group keys whose Windows per-app
+    /// output SoundRoute had rewritten before the feature was removed.
+    /// Each is reset to the Windows default once the app next appears
+    /// with an audio session, then removed from this list. Apps not
+    /// listed here are never touched.</summary>
+    public List<string> PendingAppOutputResets { get; set; } = new();
 
     /// <summary>Phase 5.20: per-device app-volume memory removed
     /// (user decision). Kept only so older config.json files still
@@ -147,23 +153,11 @@ public sealed class RoutingConfig
                 new RoutingLink { SourceId = "pcapps", DestinationId = "fiio", Enabled = true },
                 new RoutingLink { SourceId = "pcapps", DestinationId = "inzone", Enabled = true },
                 new RoutingLink { SourceId = "solocast", DestinationId = "discord", Enabled = true },
-                new RoutingLink { SourceId = "wireless", DestinationId = "discord", Enabled = true },
-                new RoutingLink { SourceId = "solocast", DestinationId = "streammix", Enabled = true },
-                new RoutingLink { SourceId = "wireless", DestinationId = "streammix", Enabled = true },
-                new RoutingLink { SourceId = "pcapps", DestinationId = "streammix", Enabled = true },
-                new RoutingLink { SourceId = "capture", DestinationId = "streammix", Enabled = true },
-                new RoutingLink { SourceId = "discordvoice", DestinationId = "streammix", Enabled = false },
-                new RoutingLink { SourceId = "solocast", DestinationId = "bus3", Enabled = false },
-                new RoutingLink { SourceId = "wireless", DestinationId = "bus3", Enabled = false },
-                new RoutingLink { SourceId = "pcapps", DestinationId = "bus3", Enabled = false },
-                new RoutingLink { SourceId = "capture", DestinationId = "bus3", Enabled = false },
-                new RoutingLink { SourceId = "discordvoice", DestinationId = "bus3", Enabled = false }
+                new RoutingLink { SourceId = "wireless", DestinationId = "discord", Enabled = true }
             ],
             MixDestinations =
             [
-                new MixDestinationConfig { Bus = "B1", Name = "Discord" },
-                new MixDestinationConfig { Bus = "B2", Name = "OBS" },
-                new MixDestinationConfig { Bus = "B3", Name = "送信先3" }
+                new MixDestinationConfig { Bus = "B1", Name = "Discord" }
             ],
             Devices =
             [
@@ -340,10 +334,9 @@ public sealed class AppVolumeSetting
     public bool IsMuted { get; set; }
 }
 
-/// <summary>Phase 5.14: one user-named send destination on a
-/// Voicemeeter virtual bus. Bus is "B1" / "B2" / "B3"; the wiring
-/// destination ids stay "discord" (B1) / "streammix" (B2) /
-/// "bus3" (B3) so saved routing links keep working.</summary>
+/// <summary>One user-named send destination on a Voicemeeter
+/// virtual bus. Only "B1" (wiring destination id "discord") remains;
+/// the B2/B3 mix destinations were removed in v1.2.0.</summary>
 public sealed class MixDestinationConfig
 {
     public string Bus { get; set; } = string.Empty;

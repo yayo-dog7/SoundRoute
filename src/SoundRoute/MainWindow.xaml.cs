@@ -722,20 +722,17 @@ public partial class MainWindow : Window
     //   * Esc cancels a drag. A plain click on a wire still toggles it,
     //     and click-source-then-destination still works as a fallback.
     // State lives in config routingLinks; mapped sources write through
-    // to the real Voicemeeter B1/B2 sends via the view model.
+    // to the real Voicemeeter B1 send via the view model.
 
     private string? _selectedRoutingSource;
 
     private static readonly (string Source, string ColorHex)[] RoutingSources =
     [
         ("solocast", "#A78BFA"),
-        ("wireless", "#F472B6"),
-        ("pcapps", "#4ADE80"),
-        ("capture", "#38BDF8"),
-        ("discordvoice", "#FBBF24")
+        ("wireless", "#F472B6")
     ];
 
-    private static readonly string[] RoutingDestinations = ["discord", "streammix", "bus3"];
+    private static readonly string[] RoutingDestinations = ["discord"];
 
     // Live wire visuals by (source, destination), rebuilt by RedrawRouting
     // so a drag can dim the wire being carried.
@@ -793,17 +790,12 @@ public partial class MainWindow : Window
     {
         "solocast" => SrcNodeSoloCast,
         "wireless" => SrcNodeWireless,
-        "pcapps" => SrcNodePcApps,
-        "capture" => SrcNodeCapture,
-        "discordvoice" => SrcNodeDiscordVoice,
         _ => null
     };
 
     private Button? RoutingDestinationNode(string destinationId) => destinationId switch
     {
         "discord" => DestNodeDiscord,
-        "streammix" => DestNodeStreamMix,
-        "bus3" => DestNodeBus3,
         _ => null
     };
 
@@ -819,8 +811,6 @@ public partial class MainWindow : Window
     {
         "solocast" => _viewModel.SoloCast.IsSignalActive,
         "wireless" => _viewModel.Wireless.IsSignalActive,
-        "pcapps" => _viewModel.PcApps.IsSignalActive,
-        "capture" => _viewModel.Capture.IsSignalActive,
         _ => false
     };
 
@@ -1222,7 +1212,6 @@ public partial class MainWindow : Window
         var parts = new List<string>
         {
             $"{RoutingGrid.ActualWidth:F0}x{RoutingGrid.ActualHeight:F0}",
-            _viewModel.IsBus3Available ? "B3" : "-",
             _selectedRoutingSource ?? "-"
         };
         foreach (var (sourceId, _) in RoutingSources)

@@ -12,22 +12,19 @@ using SoundRoute.ViewModels;
 namespace SoundRoute;
 
 /// <summary>
-/// Phase 2.26: dedicated wiring window, opened by clicking the
-/// Discord / OBS destination nodes on the main window (which keeps
-/// the overview diagram). Sources on the left -- the same five fixed
-/// sources as the overview, in the same order (SoloCast, Wireless,
-/// PCの音, キャプチャーボード, Discord相手の声; Phase 2.34), then
-/// every app -- destinations (Discord / OBS) on the right;
-/// drag a wire to connect, drag an existing wire to reconnect or
-/// disconnect, click source-then-destination or click a wire as a
-/// fallback. Only connected routes are drawn (solid wires in source
-/// colours, pulsing while signal moves), same rules as the overview.
+/// Dedicated wiring window, opened by clicking the Discord
+/// destination node on the main window (which keeps the overview
+/// diagram). Sources on the left are the two microphones, the single
+/// destination (Discord / Voicemeeter B1) on the right; drag a wire
+/// to connect, drag an existing wire to disconnect, click
+/// source-then-destination or click a wire as a fallback. Only
+/// connected routes are drawn (solid wires in source colours,
+/// pulsing while signal moves), same rules as the overview.
 ///
-/// App wires are real: connecting an app points its per-app output at
-/// Voicemeeter VAIO (Discord app: AUX, so the call voice stays
-/// separated) and enables that strip's B1/B2 send; disconnecting
-/// returns it to the default output (see MainViewModel.SetAppWire).
-/// Mic Gain/Comp sliders live at the bottom of this window.
+/// The former mix destinations (B2/B3) and per-app sources were
+/// removed in v1.2.0: SoundRoute never rewrites Windows per-app
+/// output destinations. Mic Gain/Comp sliders live at the bottom
+/// of this window.
 /// </summary>
 public partial class WiringWindow : Window
 {
@@ -48,10 +45,7 @@ public partial class WiringWindow : Window
         bool ConnectedBus3,
         bool SignalActive);
 
-    private static readonly string[] Destinations = ["discord", "streammix", "bus3"];
-
-    private static readonly string[] AppPalette =
-        ["#4ADE80", "#38BDF8", "#F472B6", "#FBBF24", "#A78BFA", "#FB923C", "#2DD4BF", "#F87171"];
+    private static readonly string[] Destinations = ["discord"];
 
     private readonly Dictionary<string, Button> _sourceNodes = new();
     private readonly Dictionary<(string, string), List<UIElement>> _wireVisuals = new();
@@ -175,82 +169,21 @@ public partial class WiringWindow : Window
 
     private List<SourceState> BuildSourceStates()
     {
-        // Phase 2.34: the five fixed sources match the main overview
-        // diagram (same keys, order and colours). PCの音 is the VAIO
-        // strip aggregate; Discord相手の声 is the Discord app itself
-        // (always listed -- disabled with 「Discord未起動」 when
-        // Discord has no session, instead of vanishing). The app
-        // breakdown below excludes Discord, which this node covers.
-        var discordVoice = _viewModel.GetDiscordVoiceWiringSource();
-        var states = new List<SourceState>
+        // The two microphones only (v1.2.0: PC-sound / Discord-voice /
+        // per-app sources removed with the mix feature).
+        return new List<SourceState>
         {
             new("solocast", _viewModel.SoloCast.DisplayName, "マイク", "#A78BFA", null,
-                true, true, true,
+                true, false, false,
                 _viewModel.IsLinkEnabled("solocast", "discord"),
-                _viewModel.IsLinkEnabled("solocast", "streammix"),
-                _viewModel.IsLinkEnabled("solocast", "bus3"),
+                false, false,
                 _viewModel.SoloCast.IsSignalActive),
             new("wireless", _viewModel.Wireless.DisplayName, "マイク", "#F472B6", null,
-                true, true, true,
+                true, false, false,
                 _viewModel.IsLinkEnabled("wireless", "discord"),
-                _viewModel.IsLinkEnabled("wireless", "streammix"),
-                _viewModel.IsLinkEnabled("wireless", "bus3"),
-                _viewModel.Wireless.IsSignalActive),
-            new("pcapps", _viewModel.PcAppsSourceLabel, "アプリ全部の音", "#4ADE80", null,
-                true, true, true,
-                _viewModel.IsLinkEnabled("pcapps", "discord"),
-                _viewModel.IsLinkEnabled("pcapps", "streammix"),
-                _viewModel.IsLinkEnabled("pcapps", "bus3"),
-                _viewModel.PcApps.IsSignalActive),
-            new("capture", _viewModel.Capture.DisplayName, "キャプチャーボード", "#38BDF8", null,
-                true, true, true,
-                _viewModel.IsLinkEnabled("capture", "discord"),
-                _viewModel.IsLinkEnabled("capture", "streammix"),
-                _viewModel.IsLinkEnabled("capture", "bus3"),
-                _viewModel.Capture.IsSignalActive),
-            discordVoice != null
-                ? new SourceState("discordvoice", discordVoice.Label,
-                    discordVoice.Detail, "#FBBF24", discordVoice.Icon,
-                    // Never back into Discord (loop), OBS only.
-                    false, discordVoice.CanRoute, discordVoice.CanRoute,
-                    false, discordVoice.ConnectedStream, discordVoice.ConnectedBus3,
-                    discordVoice.IsPlaying)
-                : new SourceState("discordvoice",
-                    _viewModel.DiscordVoiceSourceLabel, "Discord未起動",
-                    "#FBBF24", null,
-                    false, false, false,
-                    false,
-                    // A leftover strip wire stays visible (and can be
-                    // pulled off) even while Discord is closed.
-                    _viewModel.IsLinkEnabled("discordvoice", "streammix"),
-                    _viewModel.IsLinkEnabled("discordvoice", "bus3"),
-                    false)
+                false, false,
+                _viewModel.Wireless.IsSignalActive)
         };
-        foreach (var app in _viewModel.GetWiringAppSources())
-        {
-            states.Add(new SourceState(
-                "app:" + app.AppKey,
-                app.Label,
-                app.Detail,
-                app.IsDiscordApp ? "#FBBF24" : AppColor(app.AppKey),
-                app.Icon,
-                app.CanRoute && !app.IsDiscordApp,
-                app.CanRoute,
-                app.CanRoute,
-                app.ConnectedDiscord,
-                app.ConnectedStream,
-                app.ConnectedBus3,
-                app.IsPlaying));
-        }
-        return states;
-    }
-
-    private static string AppColor(string appKey)
-    {
-        var hash = 0;
-        foreach (var ch in appKey)
-            hash = hash * 31 + char.ToLowerInvariant(ch);
-        return AppPalette[Math.Abs(hash) % AppPalette.Length];
     }
 
     private SourceState? StateOf(string key) =>
@@ -272,17 +205,10 @@ public partial class WiringWindow : Window
             _ => state.CanConnectStream
         };
 
-    /// <summary>Apply one wire change through the view model (fixed
-    /// sources write the Voicemeeter B1/B2 sends; apps also move
-    /// their per-app output endpoint).</summary>
+    /// <summary>Apply one wire change through the view model (mic
+    /// wires write the Voicemeeter B1 send).</summary>
     private bool ApplyConnection(string sourceKey, string destinationId, bool enabled)
     {
-        if (sourceKey.StartsWith("app:", StringComparison.Ordinal))
-            return _viewModel.SetAppWire(sourceKey[4..], destinationId, enabled);
-        // Phase 2.34: Discord相手の声 also moves the Discord app onto
-        // AUX (or clears a leftover wire while Discord is closed).
-        if (sourceKey == "discordvoice")
-            return _viewModel.SetDiscordVoiceWire(destinationId, enabled);
         _viewModel.SetRoutingLink(sourceKey, destinationId, enabled);
         return true;
     }
@@ -398,26 +324,11 @@ public partial class WiringWindow : Window
             _sourceNodes[state.Key] = node;
             SourceStack.Children.Add(node);
         }
-        // Phase 2.34: five fixed sources are always listed; the hint
-        // is about the app breakdown below them being empty.
-        if (!_sources.Any(s => s.Key.StartsWith("app:", StringComparison.Ordinal)))
-        {
-            SourceStack.Children.Add(new TextBlock
-            {
-                Text = "再生中のアプリが並びます",
-                FontSize = 10.5,
-                Foreground = BrushFor(Color.FromRgb(0xA9, 0xB3, 0xBD)),
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(2, 4, 0, 0)
-            });
-        }
     }
 
     private Button? DestinationNode(string destinationId) => destinationId switch
     {
         "discord" => DestNodeDiscord,
-        "streammix" => DestNodeStreamMix,
-        "bus3" => DestNodeBus3,
         _ => null
     };
 

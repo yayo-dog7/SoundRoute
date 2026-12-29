@@ -383,16 +383,6 @@ public sealed class DeviceCardViewModel : ObservableObject
 }
 
 
-/// <summary>Phase 2.21: one selectable per-app output destination.
-/// EndpointId "" = Windows default output (no per-app preference).</summary>
-public sealed class AppOutputOptionViewModel
-{
-    public string EndpointId { get; init; } = string.Empty;
-    public string Label { get; init; } = string.Empty;
-    public bool IsDefault => EndpointId.Length == 0;
-    public override string ToString() => Label;
-}
-
 public sealed class AppSessionItemViewModel : ObservableObject
 {
     private readonly Action<AppSessionItemViewModel, double, double, int> _onVolumeChanged;
@@ -415,26 +405,15 @@ public sealed class AppSessionItemViewModel : ObservableObject
 
     internal Action<AppSessionItemViewModel>? HideCallback { get; set; }
 
-    /// <summary>Phase 2.21: user picked a new output destination.</summary>
-    internal Action<AppSessionItemViewModel, AppOutputOptionViewModel, AppOutputOptionViewModel?>? OutputChangedCallback { get; set; }
-
-    private IReadOnlyList<AppOutputOptionViewModel> _outputOptions = [];
-    private AppOutputOptionViewModel? _selectedOutputOption;
-    private bool _suppressOutputCallback;
     private List<uint> _processIds = new();
     private string _actualDeviceName = string.Empty;
 
-    /// <summary>Phase 2.21: processes behind this row (per-app routing
-    /// is applied per PID). Empty / PID 0 rows (System Sounds) cannot
-    /// be routed.</summary>
+    /// <summary>Processes behind this row. Used only by the v1.2.0
+    /// migration that resets legacy per-app outputs to the default.</summary>
     public List<uint> ProcessIds
     {
         get => _processIds;
-        internal set
-        {
-            _processIds = value;
-            OnPropertyChanged(nameof(CanSelectOutput));
-        }
+        internal set => _processIds = value;
     }
 
     public string? ExecutablePath { get; internal set; }
@@ -446,37 +425,6 @@ public sealed class AppSessionItemViewModel : ObservableObject
         internal set => SetProperty(ref _actualDeviceName, value);
     }
 
-    public bool CanSelectOutput => _processIds.Any(pid => pid != 0);
-
-    public IReadOnlyList<AppOutputOptionViewModel> OutputOptions
-    {
-        get => _outputOptions;
-        internal set => SetProperty(ref _outputOptions, value);
-    }
-
-    public AppOutputOptionViewModel? SelectedOutputOption
-    {
-        get => _selectedOutputOption;
-        set
-        {
-            if (value == null || ReferenceEquals(_selectedOutputOption, value))
-                return;
-            var previous = _selectedOutputOption;
-            if (!SetProperty(ref _selectedOutputOption, value))
-                return;
-            if (!_suppressOutputCallback)
-                OutputChangedCallback?.Invoke(this, value, previous);
-        }
-    }
-
-    /// <summary>Set the selector without firing the change callback
-    /// (snapshot sync / rollback after a failed apply).</summary>
-    internal void SetSelectedOutputSilently(AppOutputOptionViewModel? option)
-    {
-        _suppressOutputCallback = true;
-        try { SelectedOutputOption = option; }
-        finally { _suppressOutputCallback = false; }
-    }
     public ICommand HideCommand { get; private set; } = null!;
 
     /// <summary>Phase 2.16: rename callback; null name = reset to default.</summary>
@@ -884,27 +832,12 @@ public sealed class VisibilitySettingItemViewModel : ObservableObject
 /// (VAIO for normal apps, AUX for Discord) plus the shared strip's
 /// B1/B2 sends, so the window always shows where the sound really
 /// goes. Replaces the Phase 2.22 stream-app checkbox drawer.</summary>
-public sealed class WiringAppSourceInfo
-{
-    public string AppKey { get; init; } = string.Empty;
-    public string Label { get; init; } = string.Empty;
-    public string Detail { get; init; } = string.Empty;
-    public ImageSource? Icon { get; init; }
-    public bool CanRoute { get; init; }
-    public bool IsDiscordApp { get; init; }
-    public bool ConnectedDiscord { get; init; }
-    public bool ConnectedStream { get; init; }
-    /// <summary>Phase 5.14: B3 destination (Potato only).</summary>
-    public bool ConnectedBus3 { get; init; }
-    public bool IsPlaying { get; init; }
-}
-
 /// <summary>Phase 5.14: one user-named send destination on a
-/// Voicemeeter virtual bus (B1 = "discord", B2 = "streammix",
-/// B3 = "bus3"; ids unchanged so saved wires keep working).
+/// Voicemeeter virtual bus (B1 = "discord"; the B2/B3 mix
+/// destinations were removed in v1.2.0).
 /// Name / ReceiverLabel edits write straight back to config;
-/// an empty name falls back to the default (Discord / OBS /
-/// 送信先3) and an empty receiver label shows the actual
+/// an empty name falls back to the default (Discord) and an
+/// empty receiver label shows the actual
 /// Voicemeeter Out Bx endpoint name.</summary>
 public sealed class MixDestinationViewModel : ObservableObject
 {
@@ -1091,52 +1024,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly IDefaultDeviceSwitcher _deviceSwitcher;
     private readonly IAppAudioPolicy? _appAudioPolicy;
 
-    // Phase 2.21: per-app output destinations offered in the app
-    // columns (default + virtual routing endpoints actually present),
-    // rebuilt from each device snapshot when the set changes.
-    private IReadOnlyList<AppOutputOptionViewModel> _appOutputOptions =
-        [new AppOutputOptionViewModel { EndpointId = "", Label = "既定（通常出力）" }];
-    private string _appOutputOptionsSignature = string.Empty;
-    private IReadOnlyList<AudioDeviceInfo> _lastRenderDevices = [];
-    // (app key, pid, endpoint) already reapplied this run, so the 1s
-    // poll does not fight the user / Settings after the first apply.
-    private readonly HashSet<string> _appliedAppOutputs = new(StringComparer.OrdinalIgnoreCase);
-    // Phase 2.26: serialize per-app output applies so a rapid wire
-    // connect -> disconnect in the wiring window cannot reorder.
-    private readonly object _appOutputWriteLock = new();
-    private Task _appOutputWriteChain = Task.CompletedTask;
+    // v1.2.0: per-app output routing was removed. The only remaining
+    // per-app endpoint access is the one-time migration reset of apps
+    // SoundRoute itself had rewritten (config PendingAppOutputResets).
+    private readonly HashSet<string> _appOutputResetInFlight =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _appOutputResetLastTry =
+        new(StringComparer.OrdinalIgnoreCase);
 
-    private string _pcAppsSourceLabel = "PCの音";
-    /// <summary>Phase 2.21: wiring-diagram label for the PC-sound source,
-    /// reflecting where non-Discord apps are actually routed.</summary>
-    public string PcAppsSourceLabel
-    {
-        get => _pcAppsSourceLabel;
-        private set => SetProperty(ref _pcAppsSourceLabel, value);
-    }
-
-    private string _pcAppsSourceToolTip = "PCの音";
-    public string PcAppsSourceToolTip
-    {
-        get => _pcAppsSourceToolTip;
-        private set => SetProperty(ref _pcAppsSourceToolTip, value);
-    }
-
-    private string _discordVoiceSourceLabel = "Discord相手の声";
-    /// <summary>Phase 2.21: wiring-diagram label for the Discord-voice
-    /// source; says whether Discord is actually separated onto AUX.</summary>
-    public string DiscordVoiceSourceLabel
-    {
-        get => _discordVoiceSourceLabel;
-        private set => SetProperty(ref _discordVoiceSourceLabel, value);
-    }
-
-    private string _discordVoiceSourceToolTip = "Discord相手の声";
-    public string DiscordVoiceSourceToolTip
-    {
-        get => _discordVoiceSourceToolTip;
-        private set => SetProperty(ref _discordVoiceSourceToolTip, value);
-    }
     private readonly ConfigService _configService;
     private readonly AppIconService _iconService;
     private readonly VoicemeeterRemoteService _voicemeeter;
@@ -1254,7 +1149,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public DeviceCardViewModel Fiio { get; } = new() { SlotId = "fiio", DisplayName = "FiiO K11", Subtitle = "USB DAC", AccentHex = "#E2E8F0" };
     public DeviceCardViewModel Inzone { get; } = new() { SlotId = "inzone", DisplayName = "INZONE Buds", Subtitle = "Dongle", AccentHex = "#60A5FA" };
     public DeviceCardViewModel Discord { get; } = new() { SlotId = "discord", DisplayName = "Discord", Subtitle = "Voicemeeter Out B1", IsVirtualOutput = true };
-    public DeviceCardViewModel StreamMix { get; } = new() { SlotId = "streammix", DisplayName = "配信ミックス", Subtitle = "OBSへ送る音", IsVirtualOutput = true, IsCurrentPath = true, IsConnected = true };
 
     /// <summary>Phase 2.6: active render endpoints as selectable cards (dynamic).</summary>
     public ObservableCollection<DeviceCardViewModel> RenderDevices { get; } = new();
@@ -1464,37 +1358,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _discordBusName, value);
     }
 
-    private string _streamBusName = "Voicemeeter Out B2";
-    public string StreamBusName
-    {
-        get => _streamBusName;
-        private set => SetProperty(ref _streamBusName, value);
-    }
-
     // ---- Phase 5.14: user-named send destinations -------------------
-    /// <summary>B1 / B2 / B3 destinations in bus order; the wiring
-    /// nodes bind to these, the ⚙ 送信先の設定 drawer edits them.</summary>
+    /// <summary>The single B1 destination; the wiring node binds to
+    /// it, the ⚙ 送信先の設定 drawer edits it.</summary>
     public ObservableCollection<MixDestinationViewModel> MixDestinations { get; } = new();
-
-    private bool _isBus3Available;
-    /// <summary>True once a Potato (or an Out B3 endpoint) is seen;
-    /// Banana PCs never show the third destination.</summary>
-    public bool IsBus3Available
-    {
-        get => _isBus3Available;
-        private set
-        {
-            if (SetProperty(ref _isBus3Available, value))
-                RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
-
-    private bool _isBus3RouteReady;
-    public bool IsBus3RouteReady
-    {
-        get => _isBus3RouteReady;
-        private set => SetProperty(ref _isBus3RouteReady, value);
-    }
 
     private bool _isMixDestinationSettingsOpen;
     public bool IsMixDestinationSettingsOpen
@@ -1519,9 +1386,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         MixDestinations.Clear();
         foreach (var (destinationId, bus, defaultName) in new[]
                  {
-                     ("discord", "B1", "Discord"),
-                     ("streammix", "B2", "OBS"),
-                     ("bus3", "B3", "送信先3")
+                     ("discord", "B1", "Discord")
                  })
         {
             var entry = _config.MixDestinations.FirstOrDefault(m =>
@@ -1532,7 +1397,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 BusLabel = bus,
                 DefaultName = defaultName,
                 ReceiverDisplay = $"Voicemeeter Out {bus}",
-                IsAvailable = bus != "B3" || _isBus3Available,
+                IsAvailable = true,
                 ChangedCallback = OnMixDestinationChanged
             };
             item.LoadSilently(entry?.Name ?? defaultName,
@@ -1574,7 +1439,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         SaveConfigAsync();
         RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
-        ReportInfo("送信先を既定（Discord / OBS）に戻しました");
+        ReportInfo("送信先を既定（Discord）に戻しました");
     }
 
     private bool _isDiscordRouteReady;
@@ -1582,13 +1447,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         get => _isDiscordRouteReady;
         private set => SetProperty(ref _isDiscordRouteReady, value);
-    }
-
-    private bool _isStreamRouteReady;
-    public bool IsStreamRouteReady
-    {
-        get => _isStreamRouteReady;
-        private set => SetProperty(ref _isStreamRouteReady, value);
     }
 
     private string _voicemeeterWarningText = string.Empty;
@@ -2641,9 +2499,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
     public string WirelessCompText => $"{_wirelessComp:0.0}";
 
-    /// <summary>Phase 3: identify which Potato strip each diagram source
-    /// lives on, by strip label / hardware device name. The first
-    /// virtual strip is the PC sound (Voicemeeter Input / VAIO).</summary>
+    /// <summary>Identify which Voicemeeter strip each microphone lives
+    /// on, by strip label / hardware device name. Only the two mics are
+    /// mapped: PC-sound / Discord-voice strips belonged to the removed
+    /// mix feature and are never touched.</summary>
     private Dictionary<string, int> MapVoicemeeterStrips(
         IReadOnlyList<VoicemeeterStripInfo> strips)
     {
@@ -2665,23 +2524,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         TryMap("solocast", st => Contains(st, "SoloCast", "Solo Cast", "HyperX"));
         TryMap("wireless", st => Contains(st, "Wireless"));
-        TryMap("capture", st => Contains(st, "MiraBox", "CABLE", "Capture", "キャプチャ"));
-        TryMap("discordvoice", st => Contains(st, "Discord"));
-        // PC sound = first virtual input strip (Voicemeeter Input / VAIO).
-        TryMap("pcapps", st => st.Index >= _voicemeeter.HardwareStripCount);
-        // Fallback by strip order for anything name matching missed
+        // Fallback by strip order for a mic name matching missed
         // (empty/mangled label or device name): hardware strips in
-        // order are the two mics then the capture board on the
-        // reference setup, virtual strips are PC sound then AUX.
+        // order start with the two mics on the reference setup.
         // Without this an unidentified mic stays display-only and
         // its wire/gain silently never reach Voicemeeter.
-        foreach (var sourceId in new[] { "solocast", "wireless", "capture" })
+        foreach (var sourceId in new[] { "solocast", "wireless" })
         {
             if (!map.ContainsKey(sourceId))
                 TryMap(sourceId, st => st.Index < _voicemeeter.HardwareStripCount);
         }
-        if (!map.ContainsKey("discordvoice"))
-            TryMap("discordvoice", st => st.Index >= _voicemeeter.HardwareStripCount);
         return map;
     }
 
@@ -2738,13 +2590,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         IsVoicemeeterConnected = true;
 
-        var unmapped = new[] { "solocast", "wireless", "pcapps", "capture", "discordvoice" }
+        var unmapped = new[] { "solocast", "wireless" }
             .Count(id => !map.ContainsKey(id));
         VoicemeeterStatusText = unmapped == 0
             ? "Voicemeeter 接続中"
             : "Voicemeeter 接続中（一部表示のみ）";
 
-        // Actual B1/B2 sends win over the saved diagram state.
+        // Actual B1 sends win over the saved diagram state.
         var linksChanged = false;
         _applyingVoicemeeterState = true;
         try
@@ -2757,20 +2609,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                     !IsPendingRoutingLink(sourceId, "discord", strip.SendB1))
                 {
                     SetLinkEnabled(sourceId, "discord", strip.SendB1);
-                    linksChanged = true;
-                }
-                if (IsLinkEnabled(sourceId, "streammix") != strip.SendB2 &&
-                    !IsPendingRoutingLink(sourceId, "streammix", strip.SendB2))
-                {
-                    SetLinkEnabled(sourceId, "streammix", strip.SendB2);
-                    linksChanged = true;
-                }
-                // Phase 5.14: B3 (Potato only; reads as off elsewhere,
-                // and the node is hidden then, so nothing shows).
-                if (IsLinkEnabled(sourceId, "bus3") != strip.SendB3 &&
-                    !IsPendingRoutingLink(sourceId, "bus3", strip.SendB3))
-                {
-                    SetLinkEnabled(sourceId, "bus3", strip.SendB3);
                     linksChanged = true;
                 }
                 if (sourceId == "solocast")
@@ -2794,7 +2632,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         {
             SaveConfigAsync();
             NotifyDiscordMixChanged(save: false);
-            NotifyStreamMixChanged(save: false);
         }
         else if (_voicemeeter.IsParametersDirty())
         {
@@ -2802,9 +2639,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>Phase 2.18: refresh the small bus-name labels and route
-    /// readiness dots under the Discord / OBS destination nodes, using
-    /// the bus endpoint names actually present on this PC.</summary>
+    /// <summary>Refresh the small bus-name label and route readiness
+    /// dot under the Discord destination node, using the B1 endpoint
+    /// name actually present on this PC.</summary>
     private void RefreshSendDestinationGuide(IReadOnlyList<AudioDeviceInfo> devices)
     {
         var captureDevices = devices
@@ -2812,10 +2649,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             .ToList();
         var busB1 = captureDevices.FirstOrDefault(d =>
             d.FriendlyName.Contains("Out B1", StringComparison.OrdinalIgnoreCase));
-        var busB2 = captureDevices.FirstOrDefault(d =>
-            d.FriendlyName.Contains("Out B2", StringComparison.OrdinalIgnoreCase));
-        var busB3 = captureDevices.FirstOrDefault(d =>
-            d.FriendlyName.Contains("Out B3", StringComparison.OrdinalIgnoreCase));
         var anyBus = captureDevices.Any(d =>
             d.FriendlyName.Contains("Voicemeeter Out", StringComparison.OrdinalIgnoreCase));
         var running = IsVoicemeeterRunning();
@@ -2824,38 +2657,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         running = running || _voicemeeter.IsServerRunning;
 
         DiscordBusName = ShortBusName(busB1?.FriendlyName, "Voicemeeter Out B1");
-        StreamBusName = ShortBusName(busB2?.FriendlyName, "Voicemeeter Out B2");
         IsDiscordRouteReady = running && busB1?.Status == AudioDeviceStatus.Active;
-        IsStreamRouteReady = running && busB2?.Status == AudioDeviceStatus.Active;
-        IsBus3RouteReady = running && busB3?.Status == AudioDeviceStatus.Active;
-        // Phase 5.14: B3 exists only on Potato. Show the third
-        // destination only when the engine itself says Potato;
-        // an Out B3 endpoint can linger on a Banana PC and must
-        // not bring the destination back.
-        IsBus3Available = _voicemeeter.VoicemeeterType == 3;
-        // Effective receiver line per destination: the user's
-        // override when set, else the actual endpoint name.
         foreach (var item in MixDestinations)
         {
-            var (endpoint, fallback, ready) = item.BusLabel switch
-            {
-                "B1" => (busB1, "Voicemeeter Out B1", IsDiscordRouteReady),
-                "B2" => (busB2, "Voicemeeter Out B2", IsStreamRouteReady),
-                _ => (busB3, "Voicemeeter Out B3", IsBus3RouteReady)
-            };
             item.ReceiverDisplay = string.IsNullOrWhiteSpace(item.ReceiverLabel)
-                ? ShortBusName(endpoint?.FriendlyName, fallback)
+                ? ShortBusName(busB1?.FriendlyName, "Voicemeeter Out B1")
                 : item.ReceiverLabel.Trim();
-            item.IsReady = ready;
-            item.IsAvailable = item.BusLabel != "B3" || _isBus3Available;
+            item.IsReady = IsDiscordRouteReady;
+            item.IsAvailable = true;
         }
-        if (MixDestinations.Count >= 2)
-        {
+        if (MixDestinations.Count >= 1)
             DiscordBusName = MixDestinations[0].ReceiverDisplay;
-            StreamBusName = MixDestinations[1].ReceiverDisplay;
-        }
 
-        // Voicemeeter not running: nothing reaches Discord / OBS.
+        // Voicemeeter not running: the mics do not reach Discord.
         var warning = !running && anyBus
             ? "⚠ Voicemeeter未起動 — 音は届きません"
             : string.Empty;
@@ -2918,7 +2732,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private static readonly string[] ListenSources = ["capture", "pcapps"];
     private static readonly string[] ListenDestinations = ["edifier", "fiio", "inzone"];
     private static readonly string[] SendSources = ["solocast", "wireless"];
-    private static readonly string[] SendDestinations = ["discord", "streammix", "bus3"];
+    private static readonly string[] SendDestinations = ["discord"];
 
     /// <summary>Phase 2.33: close every open rename editor, saving the
     /// typed name (outside click / window deactivation). Inline-rename
@@ -2953,13 +2767,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         link.Enabled = enabled;
     }
 
-    /// <summary>Phase 2.18: connections offered by the send wiring
-    /// diagram. Every source may feed either destination except
-    /// Discord相手の声 → Discord, which would loop the call back.</summary>
+    /// <summary>Connections offered by the send wiring diagram: the
+    /// two microphones into Discord (Voicemeeter B1) only. The mix
+    /// destinations (B2/B3) and PC-sound sources were removed in
+    /// v1.2.0.</summary>
     public static bool IsRoutingPairAllowed(string sourceId, string destinationId) =>
-        destinationId is "discord" or "streammix" or "bus3" &&
-        sourceId is "solocast" or "wireless" or "pcapps" or "capture" or "discordvoice" &&
-        !(sourceId == "discordvoice" && destinationId == "discord");
+        destinationId == "discord" &&
+        sourceId is "solocast" or "wireless";
 
     /// <summary>Phase 2.18: toggle one wire of the send diagram and
     /// persist it to routingLinks. Display/selection only until the
@@ -3002,23 +2816,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             (nowEnabled, DateTime.UtcNow + TimeSpan.FromSeconds(3));
         SaveConfigAsync();
         NotifyDiscordMixChanged(save: false, visual: false);
-        NotifyStreamMixChanged(save: false, visual: false);
         RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
 
         // Phase 3: when the source is mapped to a Voicemeeter strip,
-        // the wire is real: write the B1/B2 send. Unmapped sources stay
+        // the wire is real: write the B1 send. Unmapped sources stay
         // display-only (status line says so). A-bus routing, default
         // devices and formats are never touched (FiiO path included).
         // Phase 2.20: the write itself runs in the background,
         // serialized so rapid toggles cannot reorder.
         if (_voicemeeterStripBySource.TryGetValue(sourceId, out var stripIndex))
         {
-            var bus = destinationId switch
-            {
-                "streammix" => 2,
-                "bus3" => 3,
-                _ => 1
-            };
+            var bus = 1;
             lock (_voicemeeterWriteLock)
             {
                 _voicemeeterWriteChain = _voicemeeterWriteChain.ContinueWith(_ =>
@@ -3033,48 +2841,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 }, TaskScheduler.Default);
             }
         }
-    }
-
-    // Stream-mix ingredients (config + wire display only until Phase 3).
-    // Phase 2.18: each microphone is its own wire in the diagram.
-    public bool StreamMixSoloCast
-    {
-        get => IsLinkEnabled("solocast", "streammix");
-        set => SetRoutingLink("solocast", "streammix", value);
-    }
-
-    public bool StreamMixWireless
-    {
-        get => IsLinkEnabled("wireless", "streammix");
-        set => SetRoutingLink("wireless", "streammix", value);
-    }
-
-    public bool StreamMixMic
-    {
-        get => IsLinkEnabled("solocast", "streammix") || IsLinkEnabled("wireless", "streammix");
-        set
-        {
-            SetRoutingLink("solocast", "streammix", value);
-            SetRoutingLink("wireless", "streammix", value);
-        }
-    }
-
-    public bool StreamMixPcApps
-    {
-        get => IsLinkEnabled("pcapps", "streammix");
-        set { SetLinkEnabled("pcapps", "streammix", value); NotifyStreamMixChanged(); }
-    }
-
-    public bool StreamMixCapture
-    {
-        get => IsLinkEnabled("capture", "streammix");
-        set { SetLinkEnabled("capture", "streammix", value); NotifyStreamMixChanged(); }
-    }
-
-    public bool StreamMixDiscordVoice
-    {
-        get => IsLinkEnabled("discordvoice", "streammix");
-        set { SetLinkEnabled("discordvoice", "streammix", value); NotifyStreamMixChanged(); }
     }
 
     // Phase 2.17: which microphones are sent to Discord. Both can be ON
@@ -3096,19 +2862,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         OnPropertyChanged(nameof(DiscordSendSoloCast));
         OnPropertyChanged(nameof(DiscordSendWireless));
-        if (save) SaveConfigAsync();
-        RefreshSelectionStates();
-        if (visual) RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void NotifyStreamMixChanged(bool save = true, bool visual = true)
-    {
-        OnPropertyChanged(nameof(StreamMixMic));
-        OnPropertyChanged(nameof(StreamMixSoloCast));
-        OnPropertyChanged(nameof(StreamMixWireless));
-        OnPropertyChanged(nameof(StreamMixPcApps));
-        OnPropertyChanged(nameof(StreamMixCapture));
-        OnPropertyChanged(nameof(StreamMixDiscordVoice));
         if (save) SaveConfigAsync();
         RefreshSelectionStates();
         if (visual) RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
@@ -3313,7 +3066,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
     }
 
-    public string SendPanelToggleText => IsSendPanelVisible ? "ミックスを閉じる" : "送信する音をミックス";
+    public string SendPanelToggleText => IsSendPanelVisible ? "マイク送信を閉じる" : "マイク送信を開く";
 
     /// <summary>Phase 5.4: string form for the mix button template
     /// trigger (chevron flip); a bool Tag would not match "True".</summary>
@@ -3574,221 +3327,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 c.SlotId, c.DisplayName, c.Subtitle, c.IsHidden, c.IsDefault));
 
         UpdateHiddenCounts();
-    }
-
-    private static bool IsDiscordAppKey(string appKey) =>
-        appKey.Contains("discord", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Phase 2.26: the endpoint a wired app is sent to:
-    /// Discord voice is separated onto AUX, everything else (game
-    /// etc.) onto VAIO.</summary>
-    private AppOutputOptionViewModel? StreamTargetOption(string appKey)
-    {
-        var wantAux = IsDiscordAppKey(appKey);
-        return _appOutputOptions.FirstOrDefault(o =>
-            !o.IsDefault &&
-            o.Label.Contains("Voicemeeter", StringComparison.OrdinalIgnoreCase) &&
-            o.Label.Contains("AUX", StringComparison.OrdinalIgnoreCase) == wantAux);
-    }
-
-    // ---- Phase 2.26 wiring window: app sources -------------------------
-    // The wiring window lists every app as a source node. An app is
-    // "connected" to a destination when it is routed onto the matching
-    // Voicemeeter strip (VAIO for normal apps, AUX for Discord, whose
-    // voice must stay separated) and that strip's B1/B2 send to the
-    // destination is on. Connecting an app therefore does two things:
-    // point the app's output at VAIO/AUX (per-app endpoint, Phase 2.21)
-    // and enable the strip wire. Disconnecting reroutes the app back
-    // to the default output when that was its only destination; when
-    // it also feeds the other destination, the shared strip wire to
-    // this destination is turned off instead (other apps on the same
-    // strip lose that destination too -- they share one strip, and
-    // their lines update to match).
-
-    /// <summary>Which Voicemeeter strip an app effectively feeds:
-    /// "vaio", "aux", or null (default / CABLE / other). The selector
-    /// state wins (optimistic, set synchronously on a wire change),
-    /// then the configured endpoint, then where the session actually
-    /// plays (set outside SoundRoute).</summary>
-    private string? AppStripKind(AppSessionItemViewModel app)
-    {
-        static string? KindFromName(string? name)
-        {
-            if (string.IsNullOrWhiteSpace(name))
-                return null;
-            if (name.Contains("AUX", StringComparison.OrdinalIgnoreCase) &&
-                name.Contains("Voicemeeter", StringComparison.OrdinalIgnoreCase))
-                return "aux";
-            if (name.Contains("Voicemeeter Input", StringComparison.OrdinalIgnoreCase) ||
-                name.Contains("VAIO", StringComparison.OrdinalIgnoreCase))
-                return "vaio";
-            return null;
-        }
-
-        return KindFromName(app.SelectedOutputOption?.Label)
-               ?? KindFromName(FindRenderDevice(
-                   LookupAppOutputEndpoint(app.RenameKey))?.FriendlyName)
-               ?? KindFromName(app.ActualDeviceName);
-    }
-
-    private WiringAppSourceInfo MakeWiringAppSource(
-        AppSessionItemViewModel app, string? labelOverride = null)
-    {
-        var isDiscord = IsDiscordAppKey(app.RenameKey);
-        var onStrip = AppStripKind(app) == (isDiscord ? "aux" : "vaio");
-        var current = app.SelectedOutputOption?.Label ?? "既定（通常出力）";
-        return new WiringAppSourceInfo
-        {
-            AppKey = app.RenameKey,
-            Label = labelOverride ?? app.DisplayLabel,
-            Detail = !app.CanSelectOutput
-                ? "出力先を変更できないアプリです"
-                : $"現在: {current}",
-            Icon = app.AppIcon,
-            CanRoute = app.CanSelectOutput,
-            IsDiscordApp = isDiscord,
-            ConnectedDiscord = onStrip && !isDiscord &&
-                               IsLinkEnabled("pcapps", "discord"),
-            ConnectedStream = onStrip && IsLinkEnabled(
-                isDiscord ? "discordvoice" : "pcapps", "streammix"),
-            ConnectedBus3 = onStrip && IsLinkEnabled(
-                isDiscord ? "discordvoice" : "pcapps", "bus3"),
-            IsPlaying = app.IsPlaying
-        };
-    }
-
-    /// <summary>Phase 2.34: the Discord app behind the fixed
-    /// 「Discord相手の声」 source, or null when Discord has no audio
-    /// session (not running / not in a call). Before 2.34 the wiring
-    /// window only listed Discord as one app node among the others
-    /// (labelled just "Discord", and absent entirely without a
-    /// session), while the main overview always shows the fixed
-    /// 「Discord相手の声」 node -- the mismatch the user reported.</summary>
-    private AppSessionItemViewModel? PrimaryDiscordApp() =>
-        AppSessions
-            .GroupBy(a => a.RenameKey, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
-            .Where(a => IsDiscordAppKey(a.RenameKey))
-            .OrderBy(a => a.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-            .FirstOrDefault();
-
-    /// <summary>Phase 2.34: wiring info for the fixed
-    /// 「Discord相手の声」 node, or null when Discord is not running
-    /// (the window then shows the node disabled, 「Discord未起動」,
-    /// instead of the node vanishing).</summary>
-    public WiringAppSourceInfo? GetDiscordVoiceWiringSource() =>
-        PrimaryDiscordApp() is { } app
-            ? MakeWiringAppSource(app, DiscordVoiceSourceLabel)
-            : null;
-
-    /// <summary>App source nodes for the wiring window, one per app
-    /// (aggregated by stable key), with derived connection state.
-    /// Phase 2.34: the primary Discord app is excluded here because
-    /// it is the fixed 「Discord相手の声」 node above the app list;
-    /// showing it twice (once per name) was the confusion.</summary>
-    public IReadOnlyList<WiringAppSourceInfo> GetWiringAppSources()
-    {
-        var discordKey = PrimaryDiscordApp()?.RenameKey;
-        var apps = AppSessions
-            .GroupBy(a => a.RenameKey, StringComparer.OrdinalIgnoreCase)
-            .Select(g => g.First())
-            .Where(a => !string.Equals(a.RenameKey, discordKey,
-                StringComparison.OrdinalIgnoreCase))
-            .OrderBy(a => a.DisplayName, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-        return apps.Select(a => MakeWiringAppSource(a)).ToList();
-    }
-
-    /// <summary>Phase 2.34: connect / disconnect the fixed
-    /// 「Discord相手の声」 node. With Discord running this is the
-    /// app wire (route Discord onto AUX + B2 send), so the voice is
-    /// really separated; without Discord, disconnecting still clears
-    /// a leftover strip wire, and connecting is refused (the node is
-    /// shown disabled).</summary>
-    public bool SetDiscordVoiceWire(string destinationId, bool enabled)
-    {
-        if (PrimaryDiscordApp() is { } app)
-            return SetAppWire(app.RenameKey, destinationId, enabled);
-        if (!enabled && destinationId is "streammix" or "bus3")
-        {
-            SetRoutingLink("discordvoice", destinationId, false);
-            return true;
-        }
-        return false;
-    }
-
-    /// <summary>Connect / disconnect one app source in the wiring
-    /// window. Returns false when the change cannot be made (no
-    /// VAIO/AUX endpoint, unroutable app, Discord loop).</summary>
-    public bool SetAppWire(string appKey, string destinationId, bool enabled)
-    {
-        var app = AppSessions.FirstOrDefault(a =>
-            string.Equals(a.RenameKey, appKey, StringComparison.OrdinalIgnoreCase));
-        if (app == null || destinationId is not ("discord" or "streammix" or "bus3"))
-            return false;
-        var isDiscord = IsDiscordAppKey(appKey);
-        if (isDiscord && destinationId == "discord")
-        {
-            ReportError($"Discord相手の声を{DestinationDisplayName(destinationId)}へ戻すとループするため、接続できません。");
-            return false;
-        }
-        var stripSource = isDiscord ? "discordvoice" : "pcapps";
-        var onStrip = AppStripKind(app) == (isDiscord ? "aux" : "vaio");
-
-        if (enabled)
-        {
-            var target = StreamTargetOption(appKey);
-            if (target == null)
-            {
-                ReportError("Voicemeeter (VAIO/AUX) が見つからないため、接続できません。");
-                return false;
-            }
-            if (!app.CanSelectOutput)
-            {
-                ReportError($"「{app.DisplayName}」は出力先を変更できないアプリです。");
-                return false;
-            }
-            // Per-app endpoint first (async apply + persist + rollback
-            // in OnAppOutputChanged), then the shared strip wire.
-            if (!ReferenceEquals(app.SelectedOutputOption, target))
-                app.SelectedOutputOption = target;
-            SetRoutingLink(stripSource, destinationId, true);
-            ReportInfo(
-                $"「{app.DisplayName}」の音を{DestinationDisplayName(destinationId)}へ送ります（{target.Label} 経由）");
-            RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
-            return true;
-        }
-
-        // Disconnect.
-        var connectedOther = onStrip && SendDestinations.Any(d =>
-            d != destinationId && IsLinkEnabled(stripSource, d));
-        if (connectedOther)
-        {
-            // Still feeding the other destination: keep the app on the
-            // strip and turn the shared wire to this destination off.
-            SetRoutingLink(stripSource, destinationId, false);
-        }
-        else
-        {
-            // Only destination: send the app back to the default
-            // output. The strip wire stays for other apps on the same
-            // strip; if none remain, turn it off so the overview
-            // diagram does not show a wire carrying nothing.
-            var fallback = _appOutputOptions.FirstOrDefault(o => o.IsDefault);
-            if (fallback != null &&
-                !ReferenceEquals(app.SelectedOutputOption, fallback))
-                app.SelectedOutputOption = fallback;
-            var othersOnStrip = AppSessions.Any(a =>
-                !string.Equals(a.RenameKey, appKey, StringComparison.OrdinalIgnoreCase) &&
-                AppStripKind(a) == (isDiscord ? "aux" : "vaio") &&
-                IsDiscordAppKey(a.RenameKey) == isDiscord);
-            if (onStrip && !othersOnStrip)
-                SetRoutingLink(stripSource, destinationId, false);
-        }
-        ReportInfo(
-            $"「{app.DisplayName}」の音を{DestinationDisplayName(destinationId)}へ送るのをやめました");
-        RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
-        return true;
     }
 
     public string ConfigPath => _configService.ConfigPath;
@@ -4071,6 +3609,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _logger = logger;
         _dispatcher = Application.Current.Dispatcher;
         _config = _configService.LoadOrCreate();
+        MigrateLegacyAppRouting();
 
         RefreshCommand = new RelayCommand(_ => ManualRefresh());
         SelectDefaultDeviceCommand = new RelayCommand(p =>
@@ -4230,7 +3769,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private DeviceCardViewModel[]? _allCards;
     private DeviceCardViewModel[] AllCards =>
-        _allCards ??= [SoloCast, Wireless, Capture, PcApps, Edifier, Fiio, Inzone, Discord, StreamMix];
+        _allCards ??= [SoloCast, Wireless, Capture, PcApps, Edifier, Fiio, Inzone, Discord];
 
     private DeviceCardViewModel? FindCard(string slotId) =>
         AllCards.FirstOrDefault(c => string.Equals(c.SlotId, slotId, StringComparison.OrdinalIgnoreCase));
@@ -4843,238 +4382,110 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     }
 
 
-    // ---- Phase 2.21: per-app output destinations ----
+    // ---- v1.2.0: legacy per-app output migration ---------------------
+    // The mix / per-app destination feature was removed because the
+    // reapply-on-new-process logic kept overwriting the Windows
+    // per-app output (e.g. Discord Canary pinned to Voicemeeter AUX).
+    // SoundRoute never writes a per-app endpoint again; the only
+    // remaining write is resetting, once, the apps SoundRoute itself
+    // had rewritten before the removal.
 
-    private string? LookupAppOutputEndpoint(string appKey)
+    /// <summary>First-launch migration: move legacy AppOutputEndpoints
+    /// keys into PendingAppOutputResets, clear the dictionary, and
+    /// prune saved send wires / destinations to mic -> Discord (B1)
+    /// only. Listen-side display links are left as they are.</summary>
+    private void MigrateLegacyAppRouting()
     {
-        if (string.IsNullOrWhiteSpace(appKey))
-            return null;
-        foreach (var pair in _config.AppOutputEndpoints)
+        var changed = false;
+        foreach (var key in _config.AppOutputEndpoints.Keys)
         {
-            if (string.Equals(pair.Key, appKey, StringComparison.OrdinalIgnoreCase) &&
-                !string.IsNullOrWhiteSpace(pair.Value))
-                return pair.Value;
+            if (!string.IsNullOrWhiteSpace(key) &&
+                !_config.PendingAppOutputResets.Any(k =>
+                    string.Equals(k, key, StringComparison.OrdinalIgnoreCase)))
+                _config.PendingAppOutputResets.Add(key);
+            changed = true;
         }
-        return null;
+        if (_config.AppOutputEndpoints.Count > 0)
+            _config.AppOutputEndpoints.Clear();
+
+        var linksBefore = _config.RoutingLinks.Count;
+        _config.RoutingLinks.RemoveAll(l =>
+            (l.DestinationId is "discord" or "streammix" or "bus3") &&
+            !IsRoutingPairAllowed(l.SourceId, l.DestinationId));
+        changed |= _config.RoutingLinks.Count != linksBefore;
+
+        var destinationsBefore = _config.MixDestinations.Count;
+        _config.MixDestinations.RemoveAll(m =>
+            !string.Equals(m.Bus, "B1", StringComparison.OrdinalIgnoreCase));
+        changed |= _config.MixDestinations.Count != destinationsBefore;
+
+        if (changed)
+        {
+            _logger.Info(
+                $"Legacy app-routing migration: {_config.PendingAppOutputResets.Count} app(s) pending reset to default output.");
+            SaveConfigAsync();
+        }
     }
 
-    private static bool IsVirtualRoutingEndpoint(AudioDeviceInfo device) =>
-        VirtualRenderTokens.Any(t =>
-            device.FriendlyName.Contains(t, StringComparison.OrdinalIgnoreCase)) ||
-        device.FriendlyName.Contains("VB-Audio", StringComparison.OrdinalIgnoreCase);
-
-    private static string ShortEndpointLabel(AudioDeviceInfo device)
+    /// <summary>Reset pending legacy apps to the Windows default
+    /// output when they appear with an audio session. Only apps in
+    /// PendingAppOutputResets are touched; each is removed from the
+    /// list once its persisted endpoint is the default (already
+    /// default counts -- no write is made then). Failures stay
+    /// pending and retry at most every 30 seconds.</summary>
+    private void ResetPendingAppOutputs()
     {
-        var name = device.FriendlyName;
-        if (name.Contains("AUX", StringComparison.OrdinalIgnoreCase) &&
-            name.Contains("Voicemeeter", StringComparison.OrdinalIgnoreCase))
-            return "Voicemeeter AUX Input";
-        if (name.Contains("Voicemeeter Input", StringComparison.OrdinalIgnoreCase) ||
-            name.Contains("VAIO", StringComparison.OrdinalIgnoreCase))
-            return "Voicemeeter Input (VAIO)";
-        if (name.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase) ||
-            name.Contains("CABLE In", StringComparison.OrdinalIgnoreCase))
-            return "CABLE Input";
-        return CleanDeviceName(name);
-    }
-
-    /// <summary>Rebuild the destination candidates from the device
-    /// snapshot: Windows default + virtual routing endpoints actually
-    /// present (Voicemeeter VAIO/AUX, CABLE Input, ...), plus any
-    /// configured endpoint that is not in that set so the selector can
-    /// always show the current choice.</summary>
-    private void RefreshAppOutputOptions(IReadOnlyList<AudioDeviceInfo> devices)
-    {
-        _lastRenderDevices = devices
-            .Where(d => d.Direction == AudioDirection.Render)
-            .ToList();
-        var candidates = _lastRenderDevices
-            .Where(d => d.Status == AudioDeviceStatus.Active && IsVirtualRoutingEndpoint(d))
-            .OrderBy(d => ShortEndpointLabel(d), StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
-        var configuredIds = _config.AppOutputEndpoints.Values
-            .Where(v => !string.IsNullOrWhiteSpace(v))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-        foreach (var id in configuredIds)
-        {
-            if (candidates.Any(d => string.Equals(d.EndpointId, id, StringComparison.OrdinalIgnoreCase)))
-                continue;
-            var device = _lastRenderDevices.FirstOrDefault(d =>
-                string.Equals(d.EndpointId, id, StringComparison.OrdinalIgnoreCase));
-            if (device != null)
-                candidates.Add(device);
-        }
-
-        var signature = string.Join("|", candidates.Select(d => d.EndpointId));
-        if (signature == _appOutputOptionsSignature && _appOutputOptions.Count > 1)
+        if (_appAudioPolicy == null || _config.PendingAppOutputResets.Count == 0)
             return;
-        _appOutputOptionsSignature = signature;
-
-        var options = new List<AppOutputOptionViewModel>
-        {
-            new() { EndpointId = "", Label = "既定（通常出力）" }
-        };
-        options.AddRange(candidates.Select(d => new AppOutputOptionViewModel
-        {
-            EndpointId = d.EndpointId,
-            Label = ShortEndpointLabel(d)
-        }));
-        _appOutputOptions = options;
         foreach (var app in AppSessions)
-            SyncAppOutputSelection(app);
-    }
-
-    /// <summary>Point one app row's selector at its configured
-    /// destination (default when unconfigured / endpoint gone).</summary>
-    private void SyncAppOutputSelection(AppSessionItemViewModel app)
-    {
-        app.OutputOptions = _appOutputOptions;
-        var configured = LookupAppOutputEndpoint(app.RenameKey);
-        var selected = _appOutputOptions.FirstOrDefault(o =>
-                           configured != null &&
-                           string.Equals(o.EndpointId, configured, StringComparison.OrdinalIgnoreCase))
-                       ?? _appOutputOptions[0];
-        app.SetSelectedOutputSilently(selected);
-    }
-
-    /// <summary>User picked a destination in an app column: apply to
-    /// every process behind the row (background), persist to config,
-    /// roll the selector back and report on failure. The system
-    /// default device and endpoint formats are never touched.</summary>
-    private void OnAppOutputChanged(
-        AppSessionItemViewModel app,
-        AppOutputOptionViewModel selected,
-        AppOutputOptionViewModel? previous)
-    {
-        var appKey = app.RenameKey;
-        var pids = app.ProcessIds.Where(pid => pid != 0).Distinct().ToList();
-        if (_appAudioPolicy == null || pids.Count == 0 || string.IsNullOrWhiteSpace(appKey))
         {
-            app.SetSelectedOutputSilently(previous ?? _appOutputOptions[0]);
-            ReportError($"「{app.DisplayName}」の出力先を変更できません（対象プロセスなし）");
-            return;
-        }
-
-        var endpointId = selected.IsDefault ? null : selected.EndpointId;
-        var displayName = app.DisplayName;
-        lock (_appOutputWriteLock)
-        {
-            _appOutputWriteChain = _appOutputWriteChain.ContinueWith(_ =>
+            var key = _config.PendingAppOutputResets.FirstOrDefault(k =>
+                string.Equals(k, app.RenameKey, StringComparison.OrdinalIgnoreCase));
+            if (key == null)
+                continue;
+            var pids = app.ProcessIds.Where(pid => pid != 0).Distinct().ToList();
+            if (pids.Count == 0 || !_appOutputResetInFlight.Add(key))
+                continue;
+            if (_appOutputResetLastTry.TryGetValue(key, out var lastTry) &&
+                DateTime.UtcNow - lastTry < TimeSpan.FromSeconds(30))
             {
-            string? error = null;
-            var ok = true;
-            foreach (var pid in pids)
-            {
-                if (!_appAudioPolicy.TrySetAppDefaultEndpoint(pid, endpointId, out error))
-                {
-                    ok = false;
-                    break;
-                }
+                _appOutputResetInFlight.Remove(key);
+                continue;
             }
-            _dispatcher.BeginInvoke(() =>
+            _appOutputResetLastTry[key] = DateTime.UtcNow;
+            var displayName = app.DisplayName;
+            Task.Run(() =>
             {
-                if (_disposed) return;
-                // Superseded by a newer wire change: the newer apply
-                // owns the final state, do not persist/roll back here.
-                if (!ReferenceEquals(app.SelectedOutputOption, selected))
-                    return;
-                if (!ok)
-                {
-                    app.SetSelectedOutputSilently(previous ?? _appOutputOptions[0]);
-                    RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
-                    ReportError($"「{displayName}」出力先変更失敗: {error}");
-                    return;
-                }
-
-                foreach (var existingKey in _config.AppOutputEndpoints.Keys
-                             .Where(k => string.Equals(k, appKey, StringComparison.OrdinalIgnoreCase))
-                             .ToList())
-                    _config.AppOutputEndpoints.Remove(existingKey);
-                if (endpointId != null)
-                    _config.AppOutputEndpoints[appKey] = endpointId;
-                SaveConfigAsync();
+                var ok = true;
                 foreach (var pid in pids)
-                    _appliedAppOutputs.Add($"{appKey}|{pid}|{endpointId ?? ""}");
-                // Same app may have several rows (per-session display).
-                foreach (var row in AppSessions)
                 {
-                    if (string.Equals(row.RenameKey, appKey, StringComparison.OrdinalIgnoreCase))
-                        SyncAppOutputSelection(row);
-                }
-                RefreshWiringSourceLabels();
-                RoutingVisualChanged?.Invoke(this, EventArgs.Empty);
-                ReportInfo(endpointId == null
-                    ? $"「{displayName}」の出力先を既定に戻しました"
-                    : $"「{displayName}」の出力先を {selected.Label} にしました");
-                RefreshSnapshotAsync(forceRefreshAudio: false, forceRefreshSessions: true);
-            });
-            }, TaskScheduler.Default);
-        }
-    }
-
-    /// <summary>Reapply configured destinations to newly seen processes
-    /// (app restarted while SoundRoute was running, or first snapshot).
-    /// Windows persists the preference per executable, but does not
-    /// honour it on every build/launch, so SoundRoute reapplies once
-    /// per (app, pid, endpoint) and then leaves it alone.</summary>
-    private void ReapplyConfiguredAppOutputs()
-    {
-        if (_appAudioPolicy == null)
-            return;
-        foreach (var app in AppSessions)
-        {
-            var configured = LookupAppOutputEndpoint(app.RenameKey);
-            if (configured == null)
-                continue;
-            foreach (var pid in app.ProcessIds.Where(pid => pid != 0).Distinct())
-            {
-                var marker = $"{app.RenameKey}|{pid}|{configured}";
-                if (!_appliedAppOutputs.Add(marker))
-                    continue;
-                var appKey = app.RenameKey;
-                Task.Run(() =>
-                {
+                    // Already on the default: nothing to write.
                     if (_appAudioPolicy.TryGetAppDefaultEndpoint(pid, out var current, out _) &&
-                        string.Equals(current, configured, StringComparison.OrdinalIgnoreCase))
-                        return;
-                    if (_appAudioPolicy.TrySetAppDefaultEndpoint(pid, configured, out var error))
+                        current == null)
+                        continue;
+                    if (!_appAudioPolicy.TrySetAppDefaultEndpoint(pid, null, out var error))
                     {
-                        _logger.Info(
-                            $"Reapplied app output: {appKey} pid={pid} endpoint='{configured}'.");
-                        _dispatcher.BeginInvoke(() =>
-                        {
-                            if (!_disposed)
-                                RefreshSnapshotAsync(forceRefreshAudio: false, forceRefreshSessions: true);
-                        });
-                    }
-                    else
-                    {
+                        ok = false;
                         _logger.Warn(
-                            $"Reapply app output failed: {appKey} pid={pid}: {error}");
+                            $"Legacy app output reset failed: {key} pid={pid}: {error}");
+                        break;
                     }
+                }
+                _dispatcher.BeginInvoke(() =>
+                {
+                    _appOutputResetInFlight.Remove(key);
+                    if (_disposed || !ok)
+                        return;
+                    _config.PendingAppOutputResets.RemoveAll(k =>
+                        string.Equals(k, key, StringComparison.OrdinalIgnoreCase));
+                    SaveConfigAsync();
+                    _logger.Info(
+                        $"Legacy app output reset to default: {key}.");
+                    ReportInfo($"「{displayName}」の出力先を既定に戻しました");
+                    RefreshSnapshotAsync(forceRefreshAudio: false, forceRefreshSessions: true);
                 });
-            }
+            });
         }
-    }
-
-    private AudioDeviceInfo? FindRenderDevice(string? endpointId) =>
-        string.IsNullOrWhiteSpace(endpointId)
-            ? null
-            : _lastRenderDevices.FirstOrDefault(d =>
-                string.Equals(d.EndpointId, endpointId, StringComparison.OrdinalIgnoreCase));
-
-    /// <summary>Phase 2.28: source labels stay short names only
-    /// ("PCの音" / "Discord相手の声") — no parenthetical state notes
-    /// such as （未分離）/（AUX）/（VAIO）, which clipped in the node.
-    /// Separation state is visible from the wires themselves and the
-    /// wiring window; tooltips keep one short line.</summary>
-    private void RefreshWiringSourceLabels()
-    {
-        DiscordVoiceSourceLabel = "Discord相手の声";
-        DiscordVoiceSourceToolTip = "Discord相手の声";
-        PcAppsSourceLabel = "PCの音";
-        PcAppsSourceToolTip = "PCの音";
     }
 
     /// <summary>Phase 2.28: "Voicemeeter Out B1 (VB-Audio Voicemeeter
@@ -5207,7 +4618,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private void ManualRefresh()
     {
         _config = _configService.LoadOrCreate();
-        _appOutputOptionsSignature = string.Empty;
+        MigrateLegacyAppRouting();
         NotifyHotkeyBindingsChanged();
         OnPropertyChanged(nameof(MinimizeToTray));
         OnPropertyChanged(nameof(AggregateAppSessions));
@@ -5234,7 +4645,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         RefreshVisibilitySettings(force: true);
         LoadCustomImages();
         ApplyCaptureDisplayName();
-        NotifyStreamMixChanged(save: false);
         NotifyDiscordMixChanged(save: false);
         HotkeysReloadRequested?.Invoke(this, EventArgs.Empty);
         RefreshSnapshotAsync(forceRefreshAudio: true, forceRefreshSessions: true);
@@ -5514,8 +4924,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
         SyncRenderDevices(devices);
         SyncCaptureDevices(devices);
-        RefreshAppOutputOptions(devices);
-        RefreshWiringSourceLabels();
         RefreshSendDestinationGuide(devices);
         EnsureDefaultDevicesVisible();
         RefreshVisibilitySettings();
@@ -6246,7 +5654,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 existing.ProcessIds = g.ProcessIds ?? new();
                 existing.ExecutablePath = g.ExecutablePath;
                 existing.ActualDeviceName = g.ActualDeviceName;
-                SyncAppOutputSelection(existing);
                 // Windows session values as-is (Phase 5.20: no
                 // per-device memory layered on top).
                 existing.SyncFromCoreAudio(g.VolumePercent, g.IsMuted, g.PeakLevel, g.IsActive, g.SessionIds, g.Icon);
@@ -6267,8 +5674,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 item.ActualDeviceName = g.ActualDeviceName;
                 item.HideCallback = HideApp;
                 item.RenameCallback = OnAppRenamed;
-                item.OutputChangedCallback = OnAppOutputChanged;
-                SyncAppOutputSelection(item);
                 item.IsHidden = IsHiddenKey("app:" + g.GroupKey);
                 item.SyncFromCoreAudio(g.VolumePercent, g.IsMuted, g.PeakLevel, g.IsActive, g.SessionIds, g.Icon);
                 AppSessions.Add(item);
@@ -6276,8 +5681,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             }
         }
 
-        ReapplyConfiguredAppOutputs();
-        RefreshWiringSourceLabels();
+        ResetPendingAppOutputs();
         SyncMixerChannelCollections();
         RefreshVisibilitySettings();
         var totalSessions = AppSessions.Sum(x => x.SessionCount);

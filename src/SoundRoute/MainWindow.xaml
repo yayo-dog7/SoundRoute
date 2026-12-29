@@ -196,8 +196,8 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,12,0">
                         <TextBlock Text="{Binding DisplayLabel}" Style="{StaticResource AppRowNameStyle}" />
-                        <!-- Phase 2.26: per-app output routing is done by
-                             wires in the wiring window, not here. -->
+                        <!-- App volume only: SoundRoute never rewrites
+                             per-app output destinations. -->
                         <Slider Style="{StaticResource VolumeSliderStyle}" Tag="{StaticResource BrushSectionApp}"
                                 Value="{Binding VolumePercent, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <ProgressBar Style="{StaticResource HorizontalMeterStyle}"
@@ -812,7 +812,7 @@
                             <Button Grid.Column="3" Content="{Binding SendPanelToggleText}"
                                     Tag="{Binding SendPanelToggleTag}"
                                     Style="{StaticResource MixToggleButtonStyle}" Height="24" Width="182" VerticalAlignment="Center"
-                                    ToolTip="Discord / OBSへ送る音の組み合わせを開閉する"
+                                    ToolTip="マイクをDiscordへ送る配線を開閉する"
                                     Command="{Binding ToggleSendPanelVisibilityCommand}" />
                             <Button Grid.Column="4" Content="配線を開く" Margin="8,0,0,0" Height="24" VerticalAlignment="Center"
                                     Style="{StaticResource GhostButtonStyle}" Padding="8,2"
@@ -832,7 +832,7 @@
                                 Visibility="{Binding IsSendPanelVisible, Converter={StaticResource BoolToVis}}">
                             <Grid>
                             <StackPanel>
-                                <Grid x:Name="RoutingGrid" Height="252" Background="Transparent"
+                                <Grid x:Name="RoutingGrid" Height="110" Background="Transparent"
                                       SizeChanged="OnRoutingGridSizeChanged"
                                       PreviewMouseLeftButtonDown="OnRoutingPreviewMouseDown"
                                       PreviewMouseMove="OnRoutingPreviewMouseMove"
@@ -867,39 +867,6 @@
                                                            TextWrapping="Wrap" />
                                             </StackPanel>
                                         </Button>
-                                        <Button x:Name="SrcNodePcApps" Tag="pcapps" Height="44" Margin="0,0,0,6"
-                                                ToolTip="{Binding PcAppsSourceToolTip}"
-                                                Style="{StaticResource RoutingNodeButtonStyle}"
-                                                Click="OnRoutingSourceClick">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="10" Height="10" Fill="{StaticResource BrushSrcPcApps}"
-                                                         VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                <TextBlock Text="{Binding PcAppsSourceLabel}" FontSize="12" Width="108" FontWeight="SemiBold"
-                                                           VerticalAlignment="Center" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </Button>
-                                        <Button x:Name="SrcNodeCapture" Tag="capture" Height="44" Margin="0,0,0,6"
-                                                Style="{StaticResource RoutingNodeButtonStyle}"
-                                                Click="OnRoutingSourceClick">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="10" Height="10" Fill="{StaticResource BrushSrcCapture}"
-                                                         VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                <TextBlock Text="{Binding Capture.DisplayName}" FontSize="12" Width="108"
-                                                           FontWeight="SemiBold" VerticalAlignment="Center"
-                                                           TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </Button>
-                                        <Button x:Name="SrcNodeDiscordVoice" Tag="discordvoice" Height="50"
-                                                ToolTip="{Binding DiscordVoiceSourceToolTip}"
-                                                Style="{StaticResource RoutingNodeButtonStyle}"
-                                                Click="OnRoutingSourceClick">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse Width="10" Height="10" Fill="{StaticResource BrushSrcDiscordVoice}"
-                                                         VerticalAlignment="Center" Margin="0,0,8,0" />
-                                                <TextBlock Text="{Binding DiscordVoiceSourceLabel}" FontSize="12" Width="108" FontWeight="SemiBold"
-                                                           VerticalAlignment="Center" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </Button>
                                     </StackPanel>
 
                                     <Grid Grid.Column="2">
@@ -910,13 +877,7 @@
                                             <Button.Style>
                                                 <Style TargetType="Button" BasedOn="{StaticResource RoutingNodeButtonStyle}">
                                                     <Setter Property="Height" Value="70" />
-                                                    <Setter Property="Margin" Value="0,16,0,0" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsBus3Available}" Value="True">
-                                                            <Setter Property="Height" Value="62" />
-                                                            <Setter Property="Margin" Value="0,6,0,0" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
+                                                    <Setter Property="Margin" Value="0,20,0,0" />
                                                 </Style>
                                             </Button.Style>
                                             <StackPanel>
@@ -958,99 +919,8 @@
                                                              Foreground="{StaticResource BrushDiscordBrand}" />
                                             </StackPanel>
                                         </Button>
-                                        <Button x:Name="DestNodeStreamMix" Tag="streammix"
-                                                ToolTip="クリックで配線ウィンドウを開く"
-                                                VerticalAlignment="Top"
-                                                Click="OnRoutingDestinationClick">
-                                            <Button.Style>
-                                                <Style TargetType="Button" BasedOn="{StaticResource RoutingNodeButtonStyle}">
-                                                    <Setter Property="Height" Value="70" />
-                                                    <Setter Property="Margin" Value="0,166,0,0" />
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding IsBus3Available}" Value="True">
-                                                            <Setter Property="Height" Value="62" />
-                                                            <Setter Property="Margin" Value="0,94,0,0" />
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Button.Style>
-                                            <StackPanel>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Image Source="{Binding MixDestinations[1].IconImage}"
-                                                           Visibility="{Binding MixDestinations[1].HasIconImage, Converter={StaticResource BoolToVis}}"
-                                                           Stretch="Uniform" Width="20" Height="20" Margin="0,0,7,0"
-                                                           VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding MixDestinations[1].IconGlyph}"
-                                                               Visibility="{Binding MixDestinations[1].HasIconGlyph, Converter={StaticResource BoolToVis}}"
-                                                               FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                                               Foreground="{StaticResource BrushSectionSend}"
-                                                               Margin="0,0,7,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding MixDestinations[1].DisplayName}" FontSize="14" FontWeight="Bold" Width="68"
-                                                               VerticalAlignment="Center" TextWrapping="Wrap" />
-                                                    <Ellipse Width="8" Height="8" Margin="7,0,0,0"
-                                                             VerticalAlignment="Center">
-                                                        <Ellipse.Style>
-                                                            <Style TargetType="Ellipse">
-                                                                <Setter Property="Fill" Value="{StaticResource BrushDanger}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding MixDestinations[1].IsReady}" Value="True">
-                                                                        <Setter Property="Fill" Value="{StaticResource BrushAccent}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Ellipse.Style>
-                                                    </Ellipse>
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding MixDestinations[1].ReceiverDisplay}" FontSize="9"
-                                                           Foreground="{StaticResource BrushTextSecondary}"
-                                                           Margin="0,3,0,0" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </Button>
 
                                         <!-- Phase 5.14: B3 destination (Potato only) -->
-                                        <Button x:Name="DestNodeBus3" Tag="bus3"
-                                                ToolTip="クリックで配線ウィンドウを開く"
-                                                VerticalAlignment="Top"
-                                                Visibility="{Binding IsBus3Available, Converter={StaticResource BoolToVis}}"
-                                                Click="OnRoutingDestinationClick">
-                                            <Button.Style>
-                                                <Style TargetType="Button" BasedOn="{StaticResource RoutingNodeButtonStyle}">
-                                                    <Setter Property="Height" Value="62" />
-                                                    <Setter Property="Margin" Value="0,182,0,0" />
-                                                </Style>
-                                            </Button.Style>
-                                            <StackPanel>
-                                                <StackPanel Orientation="Horizontal">
-                                                    <Image Source="{Binding MixDestinations[2].IconImage}"
-                                                           Visibility="{Binding MixDestinations[2].HasIconImage, Converter={StaticResource BoolToVis}}"
-                                                           Stretch="Uniform" Width="20" Height="20" Margin="0,0,7,0"
-                                                           VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding MixDestinations[2].IconGlyph}"
-                                                               Visibility="{Binding MixDestinations[2].HasIconGlyph, Converter={StaticResource BoolToVis}}"
-                                                               FontFamily="Segoe MDL2 Assets" FontSize="16"
-                                                               Foreground="{StaticResource BrushSectionSend}"
-                                                               Margin="0,0,7,0" VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding MixDestinations[2].DisplayName}" FontSize="14" FontWeight="Bold" Width="68"
-                                                               VerticalAlignment="Center" TextWrapping="Wrap" />
-                                                    <Ellipse Width="8" Height="8" Margin="7,0,0,0"
-                                                             VerticalAlignment="Center">
-                                                        <Ellipse.Style>
-                                                            <Style TargetType="Ellipse">
-                                                                <Setter Property="Fill" Value="{StaticResource BrushDanger}" />
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding MixDestinations[2].IsReady}" Value="True">
-                                                                        <Setter Property="Fill" Value="{StaticResource BrushAccent}" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </Ellipse.Style>
-                                                    </Ellipse>
-                                                </StackPanel>
-                                                <TextBlock Text="{Binding MixDestinations[2].ReceiverDisplay}" FontSize="9"
-                                                           Foreground="{StaticResource BrushTextSecondary}"
-                                                           Margin="0,3,0,0" TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </Button>
                                     </Grid>
                                 </Grid>
                                 <!-- Phase 3: engine status (one line) + launch -->
@@ -1070,7 +940,7 @@
                                     <!-- Phase 5.7: not installed -> guide instead of launch -->
                                     <Button Grid.Column="1" Content="Voicemeeterについて"
                                             Style="{StaticResource GhostButtonStyle}" Padding="8,2"
-                                            ToolTip="送信ミックスに必要なVoicemeeterの説明と入手方法"
+                                            ToolTip="マイク送信に必要なVoicemeeterの説明と入手方法"
                                             Visibility="{Binding ShowVoicemeeterGuideButton, Converter={StaticResource BoolToVis}}"
                                             Command="{Binding OpenVoicemeeterGuideCommand}" />
                                 </Grid>
@@ -1310,7 +1180,7 @@
                         <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.7" Color="Black" />
                     </Border.Effect>
                     <StackPanel>
-                        <TextBlock Text="送信ミックスにはVoicemeeterが必要です"
+                        <TextBlock Text="マイク送信にはVoicemeeterが必要です"
                                    FontSize="16" FontWeight="Bold"
                                    Foreground="{StaticResource BrushTextPrimary}"
                                    TextWrapping="Wrap" />
@@ -1325,7 +1195,7 @@
                         <TextBlock FontSize="12" Margin="0,8,0,0" LineHeight="19"
                                    Foreground="{StaticResource BrushTextPrimary}"
                                    TextWrapping="Wrap"
-                                   Text="・2つのマイクやPCの音、キャプチャーボードの音を混ぜてDiscord / OBSへ送れる&#x0a;・マイクのゲインやコンプレッサーもSoundRouteから調整できる&#x0a;・おすすめは「Voicemeeter Banana」（Discord用とOBS用の2系統送信に対応）" />
+                                   Text="・2つのマイクをまとめてDiscordへ送れる&#x0a;・マイクのゲインやコンプレッサーもSoundRouteから調整できる&#x0a;・おすすめは「Voicemeeter Banana」" />
                         <TextBlock FontSize="12" Margin="0,8,0,0" LineHeight="19"
                                    Foreground="{StaticResource BrushTextPrimary}"
                                    TextWrapping="Wrap"
